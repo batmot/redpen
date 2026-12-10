@@ -1,0 +1,70 @@
+---
+name: redpen
+description: Open a Markdown document as an interactive review page in the user's browser, where they answer clickable questions, approve proposals, read diagrams and comment on highlighted passages, then hand it back. Use whenever you wait for the user's opinion on something substantial (a spec or plan recap, a /grilling session, a long explanation, several decisions), or when the user says "redpen".
+---
+
+# redpen
+
+The user reads visuals and structure far better than raw text. Put what needs their opinion in one page instead of a long chat message.
+
+## Write the document
+
+Write Markdown in the language of the conversation; the page's own interface is in English. Keep it short, lead with a diagram when something has moving parts, and use these fenced blocks:
+
+````markdown
+```mermaid
+flowchart LR
+  A[Spec] --> B[Plan]
+```
+
+```question storage
+Where should the drafts live?
++ In the database: one row per draft
+- In object storage
+- On disk
+
+Recommended because the drafts are small and already joined to studies.
+```
+
+```proposal rename-column
+Rename `drafts.body` to `drafts.markdown`.
+```
+````
+
+- `question <id>`: the prompt, then one line per option. `+ ` marks the recommended option and `- ` the others; lines after the options explain the recommendation. The user picks one option and can add free text.
+- `proposal <id>`: a change you want to make. The user approves or rejects it.
+- Ids are short, unique and stable across rounds: answers and decisions are keyed by them.
+
+Save the document where it belongs (the plan or spec file, otherwise `.context/redpen/<slug>.md` in the current workspace).
+
+## Open the page
+
+Run with the Bash tool, `run_in_background: true` and `timeout: 7200000`:
+
+```bash
+python3 -I ~/.claude/skills/redpen/redpen.py /absolute/path/to/doc.md
+```
+
+The first line prints the URL; give it to the user. The server opens a tab, saves every click and comment as it happens, and exits when the user clicks **Send** (prints `REVIEW_SUBMITTED`) or **Finish** (prints `REVIEW_FINAL`), followed by the state JSON and its path. Its exit is your signal to resume. After two hours without a click it is killed; the state is kept, so say so and relaunch when the user asks.
+
+## Read the review
+
+The state file holds:
+
+- `threads[]`: `anchor` (`quote`, `prefix`, `suffix`, or `null` for a general comment), `messages[]` of `{by: "user"|"claude", text}`, `resolved`.
+- `answers{id}`: `{choice, text}`; `choice` is the option text without its marker.
+- `decisions{id}`: `"approved"`, `"rejected"` or `null`.
+- `folded{id}`: questions and proposals shown collapsed as resolved.
+
+## Answer a round (`REVIEW_SUBMITTED`)
+
+Only edit the state file after the server has exited; while it runs it overwrites the file.
+
+1. Reply in every thread whose last message is the user's: append `{"by": "claude", "text": "<markdown>"}`. Reply in the thread, not in chat. To raise a point on a passage yourself, add a thread whose `anchor.quote` is exact text from the rendered page.
+2. Apply each approved proposal to its real target, and edit the document: settle answered questions, add follow-up questions or proposals, update diagrams.
+3. Set `folded[id] = true` for every question or proposal the answers settled. The user never folds them; you do.
+4. Save the state file and run the same command again. The open tab reloads itself with your replies marked new. Tell the user in one or two lines what you did.
+
+## Close (`REVIEW_FINAL`)
+
+Apply the answers and approved proposals without replying in the threads or relaunching, then summarize the outcome in chat.

@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>redpen</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🖍️</text></svg>">
+<style>
+:root {
+  --bg: #fbfbfa; --paper: #fff; --fg: #1f1f1d; --muted: #6b6b66; --line: #e7e6e3;
+  --accent: #2f6feb; --accent-soft: #e8f0fe; --ok: #1a7f37; --ok-soft: #e6f4ea; --no: #b42318; --no-soft: #fdecea;
+  --mark: #fde68a99; --mark-active: #fbbf24; --radius: 8px;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); }
+button { font: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--paper); color: var(--fg); border-radius: 6px; padding: 6px 12px; }
+button:hover { border-color: #c9c8c4; }
+button.primary { background: var(--fg); color: #fff; border-color: var(--fg); }
+button.ghost { background: transparent; }
+button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 10px 24px; background: color-mix(in oklab, var(--bg) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
+.bar .title { font-weight: 600; }
+.bar .logo { margin-right: 8px; }
+.bar .round { margin-left: 8px; font-weight: 400; color: var(--muted); font-size: 13px; }
+.bar .actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.progress { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+#saved { color: var(--muted); font-size: 12px; min-width: 90px; text-align: right; }
+#banner { position: sticky; top: 53px; z-index: 4; padding: 10px 24px; background: var(--accent-soft); color: #174ea6; font-weight: 500; }
+#banner[hidden] { display: none; }
+body.locked main, body.locked .actions button { pointer-events: none; opacity: .6; }
+
+main { display: grid; grid-template-columns: minmax(0, 832px) 360px; gap: 48px; justify-content: center; padding: 32px 24px 120px; }
+#doc { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 40px 56px; font-size: 16px; line-height: 1.65; }
+#doc h1 { font-size: 28px; line-height: 1.25; margin: 0 0 16px; }
+#doc h2 { font-size: 21px; margin: 36px 0 8px; }
+#doc h3 { font-size: 17px; margin: 24px 0 6px; }
+#doc code { font-size: 13.5px; background: #f3f2ef; padding: 1px 5px; border-radius: 4px; }
+#doc pre { background: #f6f5f2; padding: 14px 16px; border-radius: 6px; overflow: auto; }
+#doc pre code { background: none; padding: 0; }
+#doc blockquote { margin: 16px 0; padding: 4px 16px; border-left: 3px solid var(--line); color: var(--muted); }
+#doc table { border-collapse: collapse; width: 100%; margin: 16px 0; font-size: 14.5px; }
+#doc th, #doc td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+#doc th { background: #f6f5f2; }
+::highlight(comment) { background-color: var(--mark); }
+::highlight(comment-active) { background-color: var(--mark-active); }
+
+.diagram { margin: 20px 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); overflow: auto; text-align: center; background: #fdfdfc; }
+.diagram pre { text-align: left; color: var(--no); }
+
+.card { margin: 24px 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--radius); background: #fdfdfc; }
+.card { position: relative; }
+.summary { display: none; }
+.card.folded { padding-top: 12px; padding-bottom: 12px; cursor: pointer; }
+.card.folded > :not(.card-label, .prompt, .summary) { display: none; }
+.card.folded .prompt > * { margin: 4px 0 0; }
+.card.folded .summary { display: block; margin-top: 4px; font-size: 14px; color: var(--muted); }
+.card-label { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+.card .prompt > :first-child, .card .body > :first-child { margin-top: 6px; }
+.question.answered .card-label::after { content: "Answered"; color: var(--ok); }
+.options { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+.option { display: flex; gap: 10px; align-items: flex-start; text-align: left; font-size: 14.5px; padding: 10px 12px; border-radius: 10px; line-height: 1.45; background: var(--paper); }
+.option .dot { flex-shrink: 0; width: 16px; height: 16px; margin-top: 2px; border-radius: 50%; border: 1.5px solid #c9c8c4; background: var(--paper); }
+.option.selected { border-color: var(--accent); background: var(--accent-soft); }
+.option.selected .dot { border: 5px solid var(--accent); }
+.rec { font-size: 12px; font-weight: 500; color: var(--accent); margin-left: 4px; }
+.why { margin: 0 0 10px; font-size: 14px; line-height: 1.5; padding: 12px 14px; border-radius: 10px; background: var(--accent-soft); }
+.why b { font-weight: 600; }
+.free { width: 100%; font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; resize: vertical; }
+.decide { display: flex; gap: 8px; margin-top: 10px; }
+.decide .on[data-decision="approved"] { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+.decide .on[data-decision="rejected"] { background: var(--no-soft); border-color: var(--no); color: var(--no); }
+.proposal.approved .card-label::after { content: "Approved"; color: var(--ok); }
+.proposal.rejected .card-label::after { content: "Rejected"; color: var(--no); }
+.card.folded .card-label::after { content: "Resolved"; color: var(--ok); }
+
+aside { position: sticky; top: 72px; align-self: start; max-height: calc(100vh - 92px); overflow: auto; display: flex; flex-direction: column; gap: 10px; padding-bottom: 24px; }
+.aside-title { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.empty { color: var(--muted); font-size: 14px; line-height: 1.5; }
+.thread { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; font-size: 14px; line-height: 1.5; cursor: pointer; }
+.thread.resolved { padding: 8px 12px; color: var(--muted); }
+.resolved-row { display: flex; gap: 8px; align-items: center; }
+.resolved-row .gist { flex: 1; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.resolved-row button { padding: 3px 10px; font-size: 12px; }
+.resolved-meta { font-size: 12px; }
+.quote { margin: 0 0 8px; padding: 2px 8px; border-left: 3px solid var(--mark-active); color: var(--muted); font-size: 13px; }
+.quote.general { border-left-color: var(--line); font-style: italic; }
+.orphan { font-size: 12px; color: var(--no); margin-bottom: 6px; }
+.msg { margin: 8px 0; }
+.msg .who { font-size: 12px; font-weight: 600; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.msg.claude .who { color: #8250df; }
+.msg .text > * { margin: 2px 0; }
+.new { font-size: 10px; font-weight: 600; text-transform: uppercase; color: #fff; background: #8250df; border-radius: 3px; padding: 0 4px; }
+.reply { width: 100%; font: inherit; font-size: 14px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; resize: vertical; margin-top: 6px; }
+.row { display: flex; gap: 6px; margin-top: 6px; }
+.row button { padding: 4px 10px; font-size: 13px; }
+
+.composer { margin-top: 20px; padding: 18px 20px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); }
+.composer label { display: block; font-weight: 600; margin-bottom: 8px; }
+.composer textarea { width: 100%; font: inherit; font-size: 14.5px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; resize: vertical; }
+.composer-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.composer-row button, .actions button { display: inline-flex; align-items: center; gap: 6px; }
+
+@media (max-width: 1300px) { main { grid-template-columns: minmax(0, 1fr); } aside { position: static; max-height: none; } #doc { padding: 28px; } }
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="title"><span class="logo" aria-hidden="true">🖍️</span><span id="name">Loading…</span><span class="round" id="round"></span></div>
+  <div class="actions">
+    <span class="progress" id="progress"></span>
+    <span id="saved" aria-live="polite"></span>
+    <button data-finish type="button" title="Close the review: Claude applies your answers without replying"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>Finish</button>
+    <button data-send type="button" class="primary" title="Claude replies in your threads and this page reloads"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>Send</button>
+  </div>
+</header>
+<div id="banner" role="status" hidden></div>
+<main>
+  <div>
+    <article id="doc"></article>
+    <section class="composer">
+      <label for="generalText">General comment</label>
+      <textarea id="generalText" rows="3" placeholder="Feedback on the whole thing, a question… (⌘↵ to send)"></textarea>
+      <div class="composer-row">
+        <button data-finish type="button" title="Close the review: Claude applies your answers without replying"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>Finish</button>
+        <button data-send type="button" class="primary" title="Claude replies in your threads and this page reloads"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>Send</button>
+      </div>
+    </section>
+  </div>
+  <aside id="threads" aria-label="Comments"></aside>
+</main>
+
+<script type="module">
+import { marked } from "https://esm.sh/marked@15";
+import mermaid from "https://esm.sh/mermaid@11";
+
+const $ = (s) => document.querySelector(s);
+const docEl = $("#doc"), threadsEl = $("#threads"), banner = $("#banner");
+const rangeOf = new Map(), posOf = new Map();
+let state, round, index = [], flat = "", activeId = null, locked = false, autoId = 0, saveTimer;
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const uid = () => crypto.randomUUID().replaceAll("-", "");
+const message = (text) => ({ by: "user", text: text.trim(), round, at: new Date().toISOString() });
+
+marked.use({ renderer: { code({ text, lang }) {
+  const [kind, id] = (lang || "").trim().split(/\s+/);
+  if (kind === "mermaid") return `<div class="diagram no-anchor" data-src="${esc(text)}"></div>`;
+  if (kind === "question") return questionHtml(id || `q${++autoId}`, text);
+  if (kind === "proposal") return proposalHtml(id || `p${++autoId}`, text);
+  return false;
+} } });
+
+function questionHtml(id, text) {
+  const isOption = (l) => /^\s*[-+] /.test(l);
+  const lines = text.split("\n");
+  const first = lines.findIndex(isOption), last = lines.findLastIndex(isOption);
+  const options = lines.filter(isOption).map((l) => ({ text: l.replace(/^\s*[-+] /, ""), rec: /^\s*\+ /.test(l) }));
+  const prompt = lines.slice(0, first === -1 ? lines.length : first).join("\n").trim();
+  const why = first === -1 ? "" : lines.slice(last + 1).join("\n").trim();
+  const recIndex = options.findIndex((o) => o.rec);
+  return `<section class="card question" data-qid="${esc(id)}">
+    <div class="card-label">Question</div>
+    <div class="prompt">${marked.parse(prompt)}</div>
+    <div class="summary no-anchor"></div>
+    <div class="options no-anchor">${options.map((o, i) => `<button type="button" class="option" data-choice="${esc(o.text)}"><span class="dot"></span><span><b>${String.fromCharCode(65 + i)}</b> · ${marked.parseInline(o.text)}${o.rec ? '<span class="rec">Recommended</span>' : ""}</span></button>`).join("")}</div>
+    ${why && recIndex >= 0 ? `<div class="why"><b>Why ${String.fromCharCode(65 + recIndex)} is recommended:</b> ${marked.parseInline(why)}</div>` : ""}
+    <textarea class="free no-anchor" rows="2" placeholder="${options.length ? "A question, a detail or another answer…" : "Your answer…"}"></textarea>
+  </section>`;
+}
+
+function proposalHtml(id, text) {
+  return `<section class="card proposal" data-pid="${esc(id)}">
+    <div class="card-label">Proposal</div>
+    <div class="summary no-anchor"></div>
+    <div class="body">${marked.parse(text)}</div>
+    <div class="decide no-anchor"><button type="button" data-decision="approved">Approve</button><button type="button" data-decision="rejected">Reject</button></div>
+  </section>`;
+}
+
+async function drawDiagrams() {
+  mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "neutral", fontFamily: "ui-sans-serif, system-ui, sans-serif" });
+  let n = 0;
+  for (const el of docEl.querySelectorAll(".diagram")) {
+    try { el.innerHTML = (await mermaid.render(`m${round}x${n++}`, el.dataset.src)).svg; }
+    catch (err) { el.innerHTML = `<pre>Diagram failed to render: ${esc(err?.message ?? err)}\n\n${esc(el.dataset.src)}</pre>`; }
+  }
+}
+
+function wireQuestions() {
+  for (const card of docEl.querySelectorAll(".question")) {
+    const qid = card.dataset.qid, free = card.querySelector(".free");
+    const paint = () => {
+      const a = state.answers[qid] ?? {};
+      card.querySelectorAll(".option").forEach((b) => b.classList.toggle("selected", b.dataset.choice === a.choice));
+      card.classList.toggle("answered", Boolean(a.choice || a.text?.trim()));
+      card.querySelector(".summary").innerHTML = [a.choice && `→ ${marked.parseInline(a.choice)}`, a.text?.trim() && esc(a.text.trim())].filter(Boolean).join(" · ") || "No answer";
+      progress();
+    };
+    free.value = state.answers[qid]?.text ?? "";
+    card.querySelectorAll(".option").forEach((b) => b.addEventListener("click", () => {
+      const a = (state.answers[qid] ??= {});
+      a.choice = a.choice === b.dataset.choice ? null : b.dataset.choice;
+      paint(); save();
+    }));
+    free.addEventListener("input", () => { (state.answers[qid] ??= {}).text = free.value; paint(); save(); });
+    paint();
+  }
+}
+
+function wireProposals() {
+  for (const card of docEl.querySelectorAll(".proposal")) {
+    const pid = card.dataset.pid;
+    const paint = () => {
+      const d = state.decisions[pid];
+      card.classList.toggle("approved", d === "approved");
+      card.classList.toggle("rejected", d === "rejected");
+      card.querySelectorAll("[data-decision]").forEach((b) => b.classList.toggle("on", b.dataset.decision === d));
+      const gist = card.querySelector(".body").textContent.trim();
+      card.querySelector(".summary").textContent = `${{ approved: "Approved", rejected: "Rejected" }[d] ?? "Undecided"} · ${gist.length > 90 ? `${gist.slice(0, 90)}…` : gist}`;
+      progress();
+    };
+    card.querySelectorAll("[data-decision]").forEach((b) => b.addEventListener("click", () => {
+      state.decisions[pid] = state.decisions[pid] === b.dataset.decision ? null : b.dataset.decision;
+      paint(); save();
+    }));
+    paint();
+  }
+}
+
+function wireFolds() {
+  state.folded ??= {};
+  for (const card of docEl.querySelectorAll(".question, .proposal")) {
+    const id = card.dataset.qid ?? card.dataset.pid;
+    card.classList.toggle("folded", Boolean(state.folded[id]));
+    card.title = state.folded[id] ? "Resolved by Claude. Click to reopen." : "";
+    card.addEventListener("click", () => {
+      if (!card.classList.contains("folded")) return;
+      state.folded[id] = false;
+      card.classList.remove("folded"); card.title = "";
+      save();
+    });
+  }
+}
+
+function progress() {
+  const cards = docEl.querySelectorAll(".question, .proposal");
+  const decided = docEl.querySelectorAll(".question.answered, .proposal.approved, .proposal.rejected").length;
+  $("#progress").textContent = cards.length ? `${decided} / ${cards.length} decided` : "";
+}
+
+function buildIndex() {
+  index = []; flat = "";
+  const walker = document.createTreeWalker(docEl, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => n.parentElement.closest(".no-anchor, svg, textarea, button") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+  });
+  for (let n; (n = walker.nextNode());) { index.push({ node: n, start: flat.length }); flat += n.data; }
+}
+
+function toOffset(container, offset) {
+  const hit = container.nodeType === Node.TEXT_NODE && index.find((e) => e.node === container);
+  if (hit) return hit.start + offset;
+  const point = document.createRange();
+  point.setStart(container, offset);
+  for (const e of index) if (point.comparePoint(e.node, 0) >= 0) return e.start;
+  return flat.length;
+}
+
+function toRange(start, end) {
+  const at = (pos, isEnd) => {
+    for (const e of index) {
+      const stop = e.start + e.node.data.length;
+      if (pos < stop || (isEnd && pos <= stop)) return [e.node, pos - e.start];
+    }
+    const last = index.at(-1);
+    return [last.node, last.node.data.length];
+  };
+  const r = document.createRange();
+  r.setStart(...at(start, false));
+  r.setEnd(...at(end, true));
+  return r;
+}
+
+function locate({ quote, prefix = "", suffix = "" }) {
+  const sharedTail = (a, b) => { let n = 0; while (n < a.length && n < b.length && a.at(-1 - n) === b.at(-1 - n)) n++; return n; };
+  const sharedHead = (a, b) => { let n = 0; while (n < a.length && n < b.length && a[n] === b[n]) n++; return n; };
+  let best = -1, bestScore = -1;
+  for (let i = quote ? flat.indexOf(quote) : -1; i !== -1; i = flat.indexOf(quote, i + 1)) {
+    const score = sharedTail(flat.slice(Math.max(0, i - prefix.length), i), prefix) + sharedHead(flat.slice(i + quote.length), suffix);
+    if (score > bestScore) { best = i; bestScore = score; }
+  }
+  return best;
+}
+
+function anchorAll() {
+  rangeOf.clear(); posOf.clear();
+  for (const t of state.threads) {
+    if (!t.anchor) { posOf.set(t.id, -1); continue; }
+    const at = locate(t.anchor);
+    posOf.set(t.id, at === -1 ? Infinity : at);
+    if (at !== -1) rangeOf.set(t.id, toRange(at, at + t.anchor.quote.length));
+  }
+}
+
+function paintHighlights() {
+  if (!window.CSS?.highlights) return;
+  const normal = [], active = [];
+  for (const t of state.threads) {
+    const r = rangeOf.get(t.id);
+    if (r && !t.resolved) (t.id === activeId ? active : normal).push(r);
+  }
+  CSS.highlights.set("comment", new Highlight(...normal));
+  CSS.highlights.set("comment-active", new Highlight(...active));
+}
+
+function threadHtml(t) {
+  const orphan = t.anchor && !rangeOf.has(t.id);
+  const quote = t.anchor
+    ? `<blockquote class="quote">${esc(t.anchor.quote.length > 160 ? `${t.anchor.quote.slice(0, 160)}…` : t.anchor.quote)}</blockquote>`
+    : `<div class="quote general">General comment</div>`;
+  const msgs = t.messages.map((m) => `<div class="msg ${m.by === "claude" ? "claude" : "user"}">
+      <div class="who">${m.by === "claude" ? "Claude" : "You"}${m.by === "claude" && m.round === round ? '<span class="new">new</span>' : ""}</div>
+      <div class="text">${m.by === "claude" ? marked.parse(m.text) : `<p>${esc(m.text).replaceAll("\n", "<br>")}</p>`}</div>
+    </div>`).join("");
+  if (t.resolved) {
+    const gist = t.anchor ? t.anchor.quote : "General comment";
+    return `<div class="thread resolved" data-id="${t.id}">
+      <div class="resolved-row"><span class="gist">${esc(gist)}</span><button type="button" class="resolve ghost">Reopen</button></div>
+      <div class="resolved-meta">Resolved · ${t.messages.length} message${t.messages.length > 1 ? "s" : ""}</div>
+    </div>`;
+  }
+  const first = !t.messages.length;
+  return `<div class="thread${t.id === activeId ? " active" : ""}${t.resolved ? " resolved" : ""}" data-id="${t.id}">
+    ${quote}${orphan ? '<div class="orphan">Passage changed: it is no longer in the page.</div>' : ""}
+    <div class="msgs">${msgs}</div>
+    <textarea class="reply" rows="2" placeholder="${first ? "Your comment…" : "Reply…"} (⌘↵ to post)">${esc(t.draft ?? "")}</textarea>
+    <div class="row">
+      <button type="button" class="send">${first ? "Comment" : "Reply"}</button>
+      ${first ? '<button type="button" class="discard ghost">Cancel</button>' : `<button type="button" class="resolve ghost">${t.resolved ? "Reopen" : "Resolve"}</button>`}
+    </div>
+  </div>`;
+}
+
+function renderThreads(focusId) {
+  const sorted = [...state.threads].sort((a, b) => posOf.get(a.id) - posOf.get(b.id));
+  threadsEl.innerHTML = `<div class="aside-title">Comments · ${state.threads.length}</div>` +
+    (sorted.length ? sorted.map(threadHtml).join("") : '<p class="empty">Highlight a passage to comment on it, or leave a general comment at the bottom.</p>');
+  if (focusId) threadsEl.querySelector(`[data-id="${focusId}"] .reply`)?.focus();
+}
+
+function activate(id, scroll) {
+  activeId = id;
+  paintHighlights(); renderThreads();
+  if (scroll) threadsEl.querySelector(`[data-id="${id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  else rangeOf.get(id)?.startContainer.parentElement.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+
+function refresh(focusId) { anchorAll(); paintHighlights(); renderThreads(focusId); save(); }
+
+function save() { clearTimeout(saveTimer); saveTimer = setTimeout(push, 400); }
+async function push() {
+  try {
+    const res = await fetch("/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state }) });
+    $("#saved").textContent = res.ok ? "Saved" : "Not saved";
+  } catch { $("#saved").textContent = "Offline"; }
+}
+
+function lock(text) { locked = true; document.body.classList.add("locked"); banner.textContent = text; banner.hidden = false; }
+
+async function finish(final) {
+  for (const t of state.threads) if (t.draft?.trim()) { t.messages.push(message(t.draft)); t.draft = ""; }
+  if (state.general?.trim()) {
+    state.threads.push({ id: uid(), anchor: null, messages: [message(state.general)], resolved: false, draft: "" });
+    state.general = "";
+  }
+  state.threads = state.threads.filter((t) => t.messages.length);
+  clearTimeout(saveTimer);
+  try {
+    const res = await fetch("/done", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state, final }) });
+    if (!res.ok) throw new Error(res.status);
+    lock(final ? "Review closed. You can close this tab." : "Sent. Claude is replying; this page will reload by itself.");
+  } catch { $("#saved").textContent = "Could not send: Claude is no longer listening"; }
+}
+
+docEl.addEventListener("mouseup", () => setTimeout(() => {
+  const sel = getSelection();
+  if (locked || !sel.rangeCount || sel.isCollapsed || !docEl.contains(sel.anchorNode)) return;
+  const r = sel.getRangeAt(0);
+  const start = toOffset(r.startContainer, r.startOffset), end = toOffset(r.endContainer, r.endOffset);
+  if (end <= start || !flat.slice(start, end).trim()) return;
+  state.threads = state.threads.filter((x) => x.messages.length || x.draft?.trim());
+  const t = { id: uid(), anchor: { quote: flat.slice(start, end), prefix: flat.slice(Math.max(0, start - 40), start), suffix: flat.slice(end, end + 40) }, messages: [], resolved: false, draft: "" };
+  state.threads.push(t);
+  activeId = t.id;
+  sel.removeAllRanges();
+  refresh(t.id);
+}));
+
+docEl.addEventListener("click", (e) => {
+  if (!getSelection().isCollapsed) return;
+  const caret = document.caretPositionFromPoint?.(e.clientX, e.clientY);
+  const legacy = caret ? null : document.caretRangeFromPoint?.(e.clientX, e.clientY);
+  const node = caret?.offsetNode ?? legacy?.startContainer, offset = caret?.offset ?? legacy?.startOffset;
+  if (!node) return;
+  for (const [id, r] of rangeOf) if (r.isPointInRange(node, offset)) return activate(id, true);
+});
+
+threadsEl.addEventListener("click", (e) => {
+  const card = e.target.closest(".thread");
+  if (!card) return;
+  const t = state.threads.find((x) => x.id === card.dataset.id);
+  if (e.target.closest(".send")) {
+    if (!t.draft?.trim()) return card.querySelector(".reply").focus();
+    t.messages.push(message(t.draft)); t.draft = "";
+    return refresh();
+  }
+  if (e.target.closest(".resolve")) { t.resolved = !t.resolved; return refresh(); }
+  if (e.target.closest(".discard")) { state.threads = state.threads.filter((x) => x !== t); return refresh(); }
+  if (!e.target.closest("textarea") && activeId !== t.id) activate(t.id, false);
+});
+threadsEl.addEventListener("input", (e) => {
+  if (!e.target.matches(".reply")) return;
+  state.threads.find((x) => x.id === e.target.closest(".thread").dataset.id).draft = e.target.value;
+  save();
+});
+threadsEl.addEventListener("copy", (e) => {
+  const box = e.target;
+  if (!box.matches?.(".reply") || box.selectionStart !== box.selectionEnd) return;
+  const t = state.threads.find((x) => x.id === box.closest(".thread").dataset.id);
+  if (!t?.anchor) return;
+  e.clipboardData.setData("text/plain", t.anchor.quote);
+  e.preventDefault();
+  $("#saved").textContent = "Passage copied";
+  if (!t.messages.length && !box.value.trim()) { state.threads = state.threads.filter((x) => x !== t); activeId = null; refresh(); }
+});
+threadsEl.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.target.matches(".reply")) e.target.closest(".thread").querySelector(".send").click();
+});
+
+$("#generalText").addEventListener("input", (e) => { state.general = e.target.value; save(); });
+$("#generalText").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) finish(false); });
+document.querySelectorAll("[data-send]").forEach((b) => b.addEventListener("click", () => finish(false)));
+document.querySelectorAll("[data-finish]").forEach((b) => b.addEventListener("click", () => finish(true)));
+
+async function load() {
+  const data = await (await fetch("/api")).json();
+  state = data.state; round = state.round; autoId = 0;
+  $("#name").textContent = data.name; document.title = `🖍️ ${data.name}`;
+  $("#round").textContent = `round ${round}`;
+  docEl.innerHTML = marked.parse(data.markdown);
+  $("#generalText").value = state.general ?? "";
+  await drawDiagrams();
+  wireQuestions(); wireProposals(); wireFolds();
+  buildIndex(); anchorAll(); paintHighlights(); renderThreads();
+}
+
+setInterval(async () => {
+  try {
+    const { round: live } = await (await fetch("/ping")).json();
+    if (live !== round) location.reload();
+  } catch {
+    if (!locked) lock("Claude is no longer listening. This page reloads when Claude reopens it.");
+  }
+}, 2000);
+
+load().catch(() => lock("Claude is not listening yet. This page loads as soon as Claude opens it."));
+</script>
+</body>
+</html>
