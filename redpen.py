@@ -30,7 +30,20 @@ def write_state(path: Path, state: dict) -> None:
     tmp.replace(path)
 
 
+def move_card_comments_to_threads(state: dict) -> None:
+    comments = {i: n for i, n in state.pop("notes", {}).items() if (n or "").strip()}
+    for i, answer in state["answers"].items():
+        text = (answer or {}).pop("text", None) or ""
+        if text.strip():
+            comments[i] = text
+    state.pop("replies", None)
+    for card, text in comments.items():
+        message = {"by": "user", "text": text.strip(), "round": state["round"]}
+        state["threads"].append({"id": uuid.uuid4().hex, "anchor": None, "card": card, "messages": [message], "resolved": False})
+
+
 def start_round(state: dict) -> dict:
+    move_card_comments_to_threads(state)
     state["round"] += 1
     state["status"] = "open"
     for thread in state["threads"]:

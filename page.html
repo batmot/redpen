@@ -25,6 +25,11 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent);
 .bar .logo { margin-right: 8px; }
 .bar .round { margin-left: 8px; font-weight: 400; color: var(--muted); font-size: 13px; }
 .bar .actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.steps { position: absolute; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.steps[hidden] { display: none; }
+.steps li + li::before { content: "›"; margin-right: 6px; }
+.steps .done { color: var(--ok); }
+.steps .current { color: var(--fg); font-weight: 600; }
 .progress { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 #saved { color: var(--muted); font-size: 12px; min-width: 90px; text-align: right; }
 #banner { position: sticky; top: 53px; z-index: 4; padding: 10px 24px; background: var(--accent-soft); color: #174ea6; font-weight: 500; }
@@ -32,7 +37,8 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent);
 body.locked main, body.locked .actions button { pointer-events: none; opacity: .6; }
 
 main { display: grid; grid-template-columns: minmax(0, 832px) 360px; gap: 48px; justify-content: center; padding: 32px 24px 120px; }
-#doc { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 40px 56px; font-size: 16px; line-height: 1.65; }
+.sheet { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 40px 56px; }
+#doc { font-size: 16px; line-height: 1.65; }
 #doc h1 { font-size: 28px; line-height: 1.25; margin: 0 0 16px; }
 #doc h2 { font-size: 21px; margin: 36px 0 8px; }
 #doc h3 { font-size: 17px; margin: 24px 0 6px; }
@@ -67,8 +73,8 @@ main { display: grid; grid-template-columns: minmax(0, 832px) 360px; gap: 48px; 
 .rec { font-size: 12px; font-weight: 500; color: var(--accent); margin-left: 4px; }
 .why { margin: 0 0 10px; font-size: 14px; line-height: 1.5; padding: 12px 14px; border-radius: 10px; background: var(--accent-soft); }
 .why b { font-weight: 600; }
-.free { width: 100%; font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; resize: vertical; }
-.decide { display: flex; gap: 8px; margin-top: 10px; }
+.decide { display: flex; justify-content: flex-end; gap: 6px; margin: 10px 0 8px; }
+.decide button { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; font-size: 13px; }
 .decide .on[data-decision="approved"] { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
 .decide .on[data-decision="rejected"] { background: var(--no-soft); border-color: var(--no); color: var(--no); }
 .proposal.approved .card-label::after { content: "Approved"; color: var(--ok); }
@@ -91,23 +97,26 @@ aside { position: sticky; top: 72px; align-self: start; max-height: calc(100vh -
 .msg .who { font-size: 12px; font-weight: 600; color: var(--muted); display: flex; gap: 6px; align-items: center; }
 .msg.claude .who { color: #8250df; }
 .msg .text > * { margin: 2px 0; }
+.card-thread .msg { font-size: 14px; line-height: 1.5; }
+.card-thread .row { justify-content: flex-end; }
 .new { font-size: 10px; font-weight: 600; text-transform: uppercase; color: #fff; background: #8250df; border-radius: 3px; padding: 0 4px; }
 .reply { width: 100%; font: inherit; font-size: 14px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; resize: vertical; margin-top: 6px; }
 .row { display: flex; gap: 6px; margin-top: 6px; }
 .row button { padding: 4px 10px; font-size: 13px; }
 
-.composer { margin-top: 20px; padding: 18px 20px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); }
-.composer label { display: block; font-weight: 600; margin-bottom: 8px; }
+.composer { margin-top: 36px; }
+.composer label { display: block; font-size: 21px; font-weight: 700; margin-bottom: 8px; }
 .composer textarea { width: 100%; font: inherit; font-size: 14.5px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; resize: vertical; }
 .composer-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 .composer-row button, .actions button { display: inline-flex; align-items: center; gap: 6px; }
 
-@media (max-width: 1300px) { main { grid-template-columns: minmax(0, 1fr); } aside { position: static; max-height: none; } #doc { padding: 28px; } }
+@media (max-width: 1300px) { main { grid-template-columns: minmax(0, 1fr); } aside { position: static; max-height: none; } .sheet { padding: 28px; } }
 </style>
 </head>
 <body>
 <header class="bar">
   <div class="title"><span class="logo" aria-hidden="true">🖍️</span><span id="name">Loading…</span><span class="round" id="round"></span></div>
+  <ol class="steps" id="steps" aria-label="Steps" hidden></ol>
   <div class="actions">
     <span class="progress" id="progress"></span>
     <span id="saved" aria-live="polite"></span>
@@ -117,13 +126,12 @@ aside { position: sticky; top: 72px; align-self: start; max-height: calc(100vh -
 </header>
 <div id="banner" role="status" hidden></div>
 <main>
-  <div>
+  <div class="sheet">
     <article id="doc"></article>
     <section class="composer">
       <label for="generalText">General comment</label>
       <textarea id="generalText" rows="3" placeholder="Feedback on the whole thing, a question… (⌘↵ to send)"></textarea>
       <div class="composer-row">
-        <button data-finish type="button" title="Close the review: Claude applies your answers without replying"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>Finish</button>
         <button data-send type="button" class="primary" title="Claude replies in your threads and this page reloads"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>Send</button>
       </div>
     </section>
@@ -138,10 +146,11 @@ import mermaid from "https://esm.sh/mermaid@11";
 const $ = (s) => document.querySelector(s);
 const docEl = $("#doc"), threadsEl = $("#threads"), banner = $("#banner");
 const rangeOf = new Map(), posOf = new Map();
-let state, round, index = [], flat = "", activeId = null, locked = false, autoId = 0, saveTimer;
+let steps = [], state, round, index = [], flat = "", activeId = null, locked = false, autoId = 0, saveTimer;
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const uid = () => crypto.randomUUID().replaceAll("-", "");
+const cardThread = (id) => state.threads.find((t) => t.card === id);
 const message = (text) => ({ by: "user", text: text.trim(), round, at: new Date().toISOString() });
 
 marked.use({ renderer: { code({ text, lang }) {
@@ -166,7 +175,7 @@ function questionHtml(id, text) {
     <div class="summary no-anchor"></div>
     <div class="options no-anchor">${options.map((o, i) => `<button type="button" class="option" data-choice="${esc(o.text)}"><span class="dot"></span><span><b>${String.fromCharCode(65 + i)}</b> · ${marked.parseInline(o.text)}${o.rec ? '<span class="rec">Recommended</span>' : ""}</span></button>`).join("")}</div>
     ${why && recIndex >= 0 ? `<div class="why"><b>Why ${String.fromCharCode(65 + recIndex)} is recommended:</b> ${marked.parseInline(why)}</div>` : ""}
-    <textarea class="free no-anchor" rows="2" placeholder="${options.length ? "A question, a detail or another answer…" : "Your answer…"}"></textarea>
+    <div class="card-thread no-anchor" data-card="${esc(id)}" data-placeholder="${options.length ? "A question, a detail or another answer…" : "Your answer…"}"></div>
   </section>`;
 }
 
@@ -175,7 +184,8 @@ function proposalHtml(id, text) {
     <div class="card-label">Proposal</div>
     <div class="summary no-anchor"></div>
     <div class="body">${marked.parse(text)}</div>
-    <div class="decide no-anchor"><button type="button" data-decision="approved">Approve</button><button type="button" data-decision="rejected">Reject</button></div>
+    <div class="decide no-anchor"><button type="button" data-decision="approved"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Approve</button><button type="button" data-decision="rejected"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>Reject</button></div>
+    <div class="card-thread no-anchor" data-card="${esc(id)}" data-placeholder="A comment, a condition or a change…"></div>
   </section>`;
 }
 
@@ -190,21 +200,20 @@ async function drawDiagrams() {
 
 function wireQuestions() {
   for (const card of docEl.querySelectorAll(".question")) {
-    const qid = card.dataset.qid, free = card.querySelector(".free");
+    const qid = card.dataset.qid;
     const paint = () => {
-      const a = state.answers[qid] ?? {};
+      const a = state.answers[qid] ?? {}, said = cardThread(qid)?.messages.find((m) => m.by === "user")?.text;
       card.querySelectorAll(".option").forEach((b) => b.classList.toggle("selected", b.dataset.choice === a.choice));
-      card.classList.toggle("answered", Boolean(a.choice || a.text?.trim()));
-      card.querySelector(".summary").innerHTML = [a.choice && `→ ${marked.parseInline(a.choice)}`, a.text?.trim() && esc(a.text.trim())].filter(Boolean).join(" · ") || "No answer";
+      card.classList.toggle("answered", Boolean(a.choice || said));
+      card.querySelector(".summary").innerHTML = [a.choice && `→ ${marked.parseInline(a.choice)}`, said && esc(said)].filter(Boolean).join(" · ") || "No answer";
       progress();
     };
-    free.value = state.answers[qid]?.text ?? "";
+    card.paint = paint;
     card.querySelectorAll(".option").forEach((b) => b.addEventListener("click", () => {
       const a = (state.answers[qid] ??= {});
       a.choice = a.choice === b.dataset.choice ? null : b.dataset.choice;
       paint(); save();
     }));
-    free.addEventListener("input", () => { (state.answers[qid] ??= {}).text = free.value; paint(); save(); });
     paint();
   }
 }
@@ -314,15 +323,24 @@ function paintHighlights() {
   CSS.highlights.set("comment-active", new Highlight(...active));
 }
 
+const msgsHtml = (t) => t.messages.map((m) => `<div class="msg ${m.by === "claude" ? "claude" : "user"}">
+    <div class="who">${m.by === "claude" ? "Claude" : "You"}${m.by === "claude" && m.round === round ? '<span class="new">new</span>' : ""}</div>
+    <div class="text">${m.by === "claude" ? marked.parse(m.text) : `<p>${esc(m.text).replaceAll("\n", "<br>")}</p>`}</div>
+  </div>`).join("");
+
+function renderCardThread(box) {
+  const t = cardThread(box.dataset.card), first = !t?.messages.length;
+  box.innerHTML = `${t ? msgsHtml(t) : ""}
+    <textarea class="reply" rows="2" placeholder="${first ? box.dataset.placeholder : "Reply…"} (⌘↵ to post)">${esc(t?.draft ?? "")}</textarea>
+    <div class="row"><button type="button" class="send">${first ? "Comment" : "Reply"}</button></div>`;
+}
+
 function threadHtml(t) {
   const orphan = t.anchor && !rangeOf.has(t.id);
   const quote = t.anchor
     ? `<blockquote class="quote">${esc(t.anchor.quote.length > 160 ? `${t.anchor.quote.slice(0, 160)}…` : t.anchor.quote)}</blockquote>`
     : `<div class="quote general">General comment</div>`;
-  const msgs = t.messages.map((m) => `<div class="msg ${m.by === "claude" ? "claude" : "user"}">
-      <div class="who">${m.by === "claude" ? "Claude" : "You"}${m.by === "claude" && m.round === round ? '<span class="new">new</span>' : ""}</div>
-      <div class="text">${m.by === "claude" ? marked.parse(m.text) : `<p>${esc(m.text).replaceAll("\n", "<br>")}</p>`}</div>
-    </div>`).join("");
+  const msgs = msgsHtml(t);
   if (t.resolved) {
     const gist = t.anchor ? t.anchor.quote : "General comment";
     return `<div class="thread resolved" data-id="${t.id}">
@@ -343,8 +361,8 @@ function threadHtml(t) {
 }
 
 function renderThreads(focusId) {
-  const sorted = [...state.threads].sort((a, b) => posOf.get(a.id) - posOf.get(b.id));
-  threadsEl.innerHTML = `<div class="aside-title">Comments · ${state.threads.length}</div>` +
+  const sorted = state.threads.filter((t) => !t.card).sort((a, b) => posOf.get(a.id) - posOf.get(b.id));
+  threadsEl.innerHTML = `<div class="aside-title">Comments · ${sorted.length}</div>` +
     (sorted.length ? sorted.map(threadHtml).join("") : '<p class="empty">Highlight a passage to comment on it, or leave a general comment at the bottom.</p>');
   if (focusId) threadsEl.querySelector(`[data-id="${focusId}"] .reply`)?.focus();
 }
@@ -366,6 +384,11 @@ async function push() {
   } catch { $("#saved").textContent = "Offline"; }
 }
 
+function paintSteps(current) {
+  $("#steps").hidden = !steps.length;
+  $("#steps").innerHTML = steps.map((s, i) => `<li class="${i < current ? "done" : i === current ? "current" : ""}">${i < current ? "✓ " : ""}${esc(s)}</li>`).join("");
+}
+
 function lock(text) { locked = true; document.body.classList.add("locked"); banner.textContent = text; banner.hidden = false; }
 
 async function finish(final) {
@@ -379,7 +402,8 @@ async function finish(final) {
   try {
     const res = await fetch("/done", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state, final }) });
     if (!res.ok) throw new Error(res.status);
-    lock(final ? "Review closed. You can close this tab." : "Sent. Claude is replying; this page will reload by itself.");
+    if (final && steps[1]) paintSteps(1);
+    lock(final ? (steps[1] ? `Review closed. Claude is starting the ${steps[1].toLowerCase()}; follow it in the chat.` : "Review closed. You can close this tab.") : "Sent. Claude is replying; this page will reload by itself.");
   } catch { $("#saved").textContent = "Could not send: Claude is no longer listening"; }
 }
 
@@ -438,6 +462,26 @@ threadsEl.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.target.matches(".reply")) e.target.closest(".thread").querySelector(".send").click();
 });
 
+docEl.addEventListener("input", (e) => {
+  const box = e.target.closest(".card-thread");
+  if (!box || !e.target.matches(".reply")) return;
+  let t = cardThread(box.dataset.card);
+  if (!t) state.threads.push((t = { id: uid(), anchor: null, card: box.dataset.card, messages: [], resolved: false, draft: "" }));
+  t.draft = e.target.value;
+  save();
+});
+docEl.addEventListener("click", (e) => {
+  const box = e.target.closest(".card-thread");
+  if (!box || !e.target.closest(".send")) return;
+  const t = cardThread(box.dataset.card);
+  if (!t?.draft?.trim()) return box.querySelector(".reply").focus();
+  t.messages.push(message(t.draft)); t.draft = "";
+  renderCardThread(box); box.closest(".card").paint?.(); save();
+});
+docEl.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.target.matches(".card-thread .reply")) e.target.closest(".card-thread").querySelector(".send").click();
+});
+
 $("#generalText").addEventListener("input", (e) => { state.general = e.target.value; save(); });
 $("#generalText").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) finish(false); });
 document.querySelectorAll("[data-send]").forEach((b) => b.addEventListener("click", () => finish(false)));
@@ -448,9 +492,18 @@ async function load() {
   state = data.state; round = state.round; autoId = 0;
   $("#name").textContent = data.name; document.title = `🖍️ ${data.name}`;
   $("#round").textContent = `round ${round}`;
-  docEl.innerHTML = marked.parse(data.markdown);
+  const front = data.markdown.match(/^---\n([\s\S]*?)\n---\n/);
+  steps = front?.[1].match(/^steps:(.*)$/m)?.[1].split(",").map((s) => s.trim()).filter(Boolean) ?? [];
+  paintSteps(0);
+  if (steps[1]) {
+    const next = steps[1].toLowerCase(), btn = $("[data-finish]");
+    btn.lastChild.textContent = `Start ${next}`;
+    btn.title = `Close the review: Claude starts the ${next}`;
+  }
+  docEl.innerHTML = marked.parse(front ? data.markdown.slice(front[0].length) : data.markdown);
   $("#generalText").value = state.general ?? "";
   await drawDiagrams();
+  docEl.querySelectorAll(".card-thread").forEach(renderCardThread);
   wireQuestions(); wireProposals(); wireFolds();
   buildIndex(); anchorAll(); paintHighlights(); renderThreads();
 }

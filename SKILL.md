@@ -31,9 +31,10 @@ Rename `drafts.body` to `drafts.markdown`.
 ```
 ````
 
-- `question <id>`: the prompt, then one line per option. `+ ` marks the recommended option and `- ` the others; lines after the options explain the recommendation. The user picks one option and can add free text.
-- `proposal <id>`: a change you want to make. The user approves or rejects it.
+- `question <id>`: the prompt, then one line per option. `+ ` marks the recommended option and `- ` the others; lines after the options explain the recommendation. The user picks one option and can discuss it in a thread under the card.
+- `proposal <id>`: a change you want to make. The user approves or rejects it and can discuss it in a thread under the card.
 - Ids are short, unique and stable across rounds: answers and decisions are keyed by them.
+- Front matter `steps: A, B, C` (first lines, between `---`) shows those steps in the header with the first one current, and renames **Finish** to `Start <b>`; **Send** stays the main button.
 
 Save the document where it belongs (the plan or spec file, otherwise `.context/redpen/<slug>.md` in the current workspace).
 
@@ -51,8 +52,8 @@ The first line prints the URL; give it to the user. The server opens a tab, save
 
 The state file holds:
 
-- `threads[]`: `anchor` (`quote`, `prefix`, `suffix`, or `null` for a general comment), `messages[]` of `{by: "user"|"claude", text}`, `resolved`.
-- `answers{id}`: `{choice, text}`; `choice` is the option text without its marker.
+- `threads[]`: `anchor` (`quote`, `prefix`, `suffix`, or `null` for a general comment), `card` (the question or proposal id for a thread under that card), `messages[]` of `{by: "user"|"claude", text}`, `resolved`.
+- `answers{id}`: `{choice}`; `choice` is the option text without its marker.
 - `decisions{id}`: `"approved"`, `"rejected"` or `null`.
 - `folded{id}`: questions and proposals shown collapsed as resolved.
 
