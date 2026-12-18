@@ -46,7 +46,11 @@ Run with the Bash tool, `run_in_background: true` and `timeout: 7200000`:
 python3 -I ~/.claude/skills/redpen/redpen.py /absolute/path/to/doc.md
 ```
 
-The first line prints the URL; give it to the user. The server opens a tab, saves every click and comment as it happens, and exits when the user clicks **Send** (prints `REVIEW_SUBMITTED`) or **Finish** (prints `REVIEW_FINAL`), followed by the state JSON and its path. Its exit is your signal to resume. After two hours without a click it is killed; the state is kept, so say so and relaunch when the user asks.
+The first line prints the URL; give it to the user. The command opens a tab and waits; the page saves every click and comment as it happens. The command exits when the user clicks **Send** (prints `REVIEW_SUBMITTED`) or **Finish** (prints `REVIEW_FINAL`), followed by the state file's path and its JSON. Its exit is your signal to resume.
+
+After two hours without a click the command is killed. The page stays up and keeps the user's answers, so say so and run the same command again when the user asks: if they clicked Send in the meantime, it prints their review at once.
+
+The pages come from one background server, started by the first command. `http://127.0.0.1:41000/` lists every review in progress, across sessions; `redpen.py --stop` stops the server.
 
 ## Read the review
 
@@ -59,7 +63,7 @@ The state file holds:
 
 ## Answer a round (`REVIEW_SUBMITTED`)
 
-Only edit the state file after the server has exited; while it runs it overwrites the file.
+Only edit the state file after the command has exited; while it waits, the page overwrites the file.
 
 1. Reply in every thread whose last message is the user's: append `{"by": "claude", "text": "<markdown>"}`. Reply in the thread, not in chat. To raise a point on a passage yourself, add a thread whose `anchor.quote` is exact text from the rendered page.
 2. Apply each approved proposal to its real target, and edit the document: settle answered questions, add follow-up questions or proposals, update diagrams.

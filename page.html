@@ -22,7 +22,23 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent);
 
 .bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 10px 24px; background: color-mix(in oklab, var(--bg) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
 .bar .title { font-weight: 600; }
-.bar .logo { margin-right: 8px; }
+.menu { position: relative; }
+.menu summary { list-style: none; cursor: pointer; user-select: none; display: flex; align-items: center; gap: 6px; padding: 5px 10px; font-size: 13px; background: var(--paper); border: 1px solid var(--line); border-radius: 6px; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.badge { font-size: 11px; font-weight: 600; color: #fff; background: var(--accent); border-radius: 999px; padding: 0 6px; }
+.badge[hidden] { display: none; }
+.menu-list { position: absolute; top: calc(100% + 6px); left: 0; width: 380px; max-height: 70vh; overflow: auto; padding: 6px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 24px #0000001f; }
+.menu-list .empty { margin: 8px 10px; }
+.review { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 8px 10px; border-radius: 6px; color: inherit; text-decoration: none; }
+.review:hover, .review.current { background: #f3f2ef; }
+.review-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.review-where { grid-column: 1 / -1; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pill { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.pill.yours { color: var(--accent); font-weight: 600; }
+#home { max-width: 640px; margin: 48px auto; }
+#home h1 { font-size: 21px; margin: 0 0 12px; }
+#home[hidden], body.home main, body.home .actions, body.home .round { display: none; }
 .bar .round { margin-left: 8px; font-weight: 400; color: var(--muted); font-size: 13px; }
 .bar .actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .steps { position: absolute; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--muted); white-space: nowrap; }
@@ -115,7 +131,11 @@ aside { position: sticky; top: 72px; align-self: start; max-height: calc(100vh -
 </head>
 <body>
 <header class="bar">
-  <div class="title"><span class="logo" aria-hidden="true">🖍️</span><span id="name">Loading…</span><span class="round" id="round"></span></div>
+  <details class="menu" id="menu">
+    <summary title="Every review in progress"><span aria-hidden="true">🖍️</span>Reviews<span class="badge" id="waiting" hidden></span></summary>
+    <div class="menu-list" id="reviews"></div>
+  </details>
+  <div class="title"><span id="name">Loading…</span><span class="round" id="round"></span></div>
   <ol class="steps" id="steps" aria-label="Steps" hidden></ol>
   <div class="actions">
     <span class="progress" id="progress"></span>
@@ -125,6 +145,7 @@ aside { position: sticky; top: 72px; align-self: start; max-height: calc(100vh -
   </div>
 </header>
 <div id="banner" role="status" hidden></div>
+<section id="home" class="sheet" hidden><h1>Reviews in progress</h1><div id="homeList"></div></section>
 <main>
   <div class="sheet">
     <article id="doc"></article>
@@ -146,7 +167,8 @@ import mermaid from "https://esm.sh/mermaid@11";
 const $ = (s) => document.querySelector(s);
 const docEl = $("#doc"), threadsEl = $("#threads"), banner = $("#banner");
 const rangeOf = new Map(), posOf = new Map();
-let steps = [], state, round, index = [], flat = "", activeId = null, locked = false, autoId = 0, saveTimer;
+let key = new URLSearchParams(location.search).get("d");
+let steps = [], state, round, index = [], flat = "", activeId = null, locked = false, autoId = 0, saveTimer, down = false, listed;
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const uid = () => crypto.randomUUID().replaceAll("-", "");
@@ -377,9 +399,10 @@ function activate(id, scroll) {
 function refresh(focusId) { anchorAll(); paintHighlights(); renderThreads(focusId); save(); }
 
 function save() { clearTimeout(saveTimer); saveTimer = setTimeout(push, 400); }
-async function push() {
+async function push(leaving) {
+  saveTimer = null;
   try {
-    const res = await fetch("/save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state }) });
+    const res = await fetch(`/save?d=${key}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state }), keepalive: leaving === true });
     $("#saved").textContent = res.ok ? "Saved" : "Not saved";
   } catch { $("#saved").textContent = "Offline"; }
 }
@@ -398,13 +421,13 @@ async function finish(final) {
     state.general = "";
   }
   state.threads = state.threads.filter((t) => t.messages.length);
-  clearTimeout(saveTimer);
+  clearTimeout(saveTimer); saveTimer = null;
   try {
-    const res = await fetch("/done", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state, final }) });
+    const res = await fetch(`/done?d=${key}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state, final }) });
     if (!res.ok) throw new Error(res.status);
     if (final && steps[1]) paintSteps(1);
     lock(final ? (steps[1] ? `Review closed. Claude is starting the ${steps[1].toLowerCase()}; follow it in the chat.` : "Review closed. You can close this tab.") : "Sent. Claude is replying; this page will reload by itself.");
-  } catch { $("#saved").textContent = "Could not send: Claude is no longer listening"; }
+  } catch { $("#saved").textContent = "Could not send: redpen is not running"; }
 }
 
 docEl.addEventListener("mouseup", () => setTimeout(() => {
@@ -487,10 +510,35 @@ $("#generalText").addEventListener("keydown", (e) => { if (e.key === "Enter" && 
 document.querySelectorAll("[data-send]").forEach((b) => b.addEventListener("click", () => finish(false)));
 document.querySelectorAll("[data-finish]").forEach((b) => b.addEventListener("click", () => finish(true)));
 
+function paintReviews(reviews) {
+  const now = JSON.stringify(reviews.map((r) => [r.key, r.status]));
+  if (now === listed) return;
+  listed = now;
+  const html = reviews.map((r) => `<a class="review${r.key === key ? " current" : ""}" href="/?d=${r.key}">
+      <span class="review-name">${esc(r.name)}</span>
+      <span class="pill${r.status === "open" ? " yours" : ""}">${r.status === "open" ? "Your turn" : "Claude is replying"}</span>
+      <span class="review-where">${esc(r.doc.split("/").slice(-4, -1).join("/"))}</span>
+    </a>`).join("") || '<p class="empty">No review in progress. One appears here when an agent opens it.</p>';
+  $("#reviews").innerHTML = html; $("#homeList").innerHTML = html;
+  const yours = reviews.filter((r) => r.status === "open").length;
+  $("#waiting").textContent = yours; $("#waiting").hidden = !yours;
+  $("#waiting").setAttribute("aria-label", `${yours} waiting for you`);
+}
+
+function home(note) {
+  key = null;
+  document.body.classList.add("home");
+  $("#home").hidden = false; $("#name").textContent = ""; document.title = "🖍️ redpen";
+  banner.textContent = note ?? ""; banner.hidden = !note;
+}
+
 async function load() {
-  const data = await (await fetch("/api")).json();
+  if (!key) return home();
+  const res = await fetch(`/api?d=${key}`);
+  if (res.status === 404) return home("That review is gone: its document was moved or deleted.");
+  const data = await res.json();
   state = data.state; round = state.round; autoId = 0;
-  $("#name").textContent = data.name; document.title = `🖍️ ${data.name}`;
+  $("#name").textContent = data.review.name; document.title = `🖍️ ${data.review.name}`;
   $("#round").textContent = `round ${round}`;
   const front = data.markdown.match(/^---\n([\s\S]*?)\n---\n/);
   steps = front?.[1].match(/^steps:(.*)$/m)?.[1].split(",").map((s) => s.trim()).filter(Boolean) ?? [];
@@ -506,18 +554,31 @@ async function load() {
   docEl.querySelectorAll(".card-thread").forEach(renderCardThread);
   wireQuestions(); wireProposals(); wireFolds();
   buildIndex(); anchorAll(); paintHighlights(); renderThreads();
+  if (state.status !== "open") lock(state.status === "final" ? "Review closed." : "Sent. Claude is replying; this page will reload by itself.");
 }
 
-setInterval(async () => {
+async function poll() {
   try {
-    const { round: live } = await (await fetch("/ping")).json();
-    if (live !== round) location.reload();
+    const { review, reviews } = await (await fetch(`/ping${key ? `?d=${key}` : ""}`)).json();
+    if (down) return location.reload();
+    paintReviews(reviews);
+    if (!key || !state) return;
+    if (!review || review.round !== round || (review.status !== "open" && !locked)) return location.reload();
+    if (locked) return;
+    banner.textContent = review.listening ? "" : "No agent is waiting on this review. Keep going: your answers are saved, and an agent gets them when it reopens the review.";
+    banner.hidden = review.listening;
   } catch {
-    if (!locked) lock("Claude is no longer listening. This page reloads when Claude reopens it.");
+    down = true;
+    lock("redpen is not running. This page comes back when an agent opens a review.");
   }
-}, 2000);
+}
 
-load().catch(() => lock("Claude is not listening yet. This page loads as soon as Claude opens it."));
+// a click outside the list of reviews closes it
+document.addEventListener("click", (e) => { if (!$("#menu").contains(e.target)) $("#menu").open = false; });
+// switching review or closing the tab within the save delay must not drop the last change
+addEventListener("pagehide", () => { if (saveTimer && !locked) push(true); });
+
+load().then(() => { poll(); setInterval(poll, 2000); }, (err) => { console.error(err); lock(`Could not load this review: ${err.message}`); });
 </script>
 </body>
 </html>
