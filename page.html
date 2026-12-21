@@ -56,7 +56,9 @@ main { display: grid; grid-template-columns: minmax(0, 832px) 360px; gap: 48px; 
 /* Wide tables: the sheet takes the whole width left by the comments; text keeps its reading width and tables span the sheet. */
 @media (min-width: 1301px) { body.wide main { grid-template-columns: minmax(0, 1fr) 360px; } }
 body.wide :is(#doc > :not(table), .composer) { max-width: 720px; margin-inline: auto; }
-#wide[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+#wide { padding: 6px; border-color: transparent; background: transparent; color: var(--muted); }
+#wide:hover { color: var(--fg); background: #efeeeb; }
+#wide[aria-pressed="true"] { color: var(--fg); background: #e7e6e2; }
 .sheet { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 40px 56px; }
 #doc { font-size: 16px; line-height: 1.65; }
 #doc h1 { font-size: 28px; line-height: 1.25; margin: 0 0 16px; }
@@ -142,7 +144,7 @@ aside { position: sticky; top: 72px; align-self: start; max-height: calc(100vh -
   <div class="title"><span id="name">Loading…</span><span class="round" id="round"></span></div>
   <ol class="steps" id="steps" aria-label="Steps" hidden></ol>
   <div class="actions">
-    <button id="wide" type="button" aria-pressed="false" title="Tables take the full width of the window, for every review"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M3 12h18"/></svg>Wide tables</button>
+    <button id="wide" type="button" aria-pressed="false" aria-label="Wide tables" title="Wide tables: tables use the whole window width, in every review"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M3 12h18"/></svg></button>
     <span class="progress" id="progress"></span>
     <span id="saved" aria-live="polite"></span>
     <button data-finish type="button" title="Close the review: the agent applies your answers without replying"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>Finish</button>

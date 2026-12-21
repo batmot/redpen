@@ -38,7 +38,7 @@ The command waits until you click **Send** or **Finish**, then prints your revie
 
 `http://127.0.0.1:41000/` lists every review in progress, across all your agent sessions, and each page has a **Reviews** menu to switch between them.
 
-**Wide tables** in the header lets tables use the whole window width while the text keeps its reading width. The choice applies to every review.
+The ↔ button in the header (Wide tables) lets tables use the whole window width while the text keeps its reading width. The choice applies to every review.
 
 ## How it works
 
