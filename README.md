@@ -36,7 +36,7 @@ python3 ~/.claude/skills/redpen/redpen.py ~/.claude/skills/redpen/demo.md
 
 The command waits until you click **Send** or **Finish**, then prints your review as JSON: that is what the agent reads.
 
-`http://127.0.0.1:41000/` lists every review in progress, across all your agent sessions, and each page has a **Reviews** menu to switch between them.
+`http://127.0.0.1:41000/` lists every review in progress, across all your agent sessions, and the **Reviews** button opens a sidebar with the same list, to switch between them.
 
 The ↔ button in the header (Wide tables) lets tables use the whole window width while the text keeps its reading width. The choice applies to every review.
 
