@@ -210,6 +210,13 @@ const message = (text) => ({ by: "user", text: text.trim(), round, at: new Date(
 
 // the document may quote untrusted text: raw HTML in it must not run, or it could answer the review in the user's place
 marked.use({ hooks: { postprocess: (html) => DOMPurify.sanitize(html) } });
+// an image on disk is fetched through the server, by its path relative to the document or an absolute one
+marked.use({ walkTokens(token) {
+  if (token.type !== "image" || /^([a-z][a-z0-9+.-]*:|\/\/)/i.test(token.href)) return;
+  let path = token.href;
+  try { path = decodeURI(path); } catch {}
+  token.href = `/file?d=${key}&p=${encodeURIComponent(path)}`;
+} });
 marked.use({ renderer: { code({ text, lang }) {
   const [kind, id] = (lang || "").trim().split(/\s+/);
   if (kind === "mermaid") return `<div class="diagram no-anchor" data-n="${diagrams.push(text) - 1}"></div>`;

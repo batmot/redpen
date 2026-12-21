@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -124,6 +125,22 @@ class RedpenTest(unittest.TestCase):
         self.assertEqual(self.tab("/quit", {})[0], 403)
         self.assertEqual(self.tab("/api?d=../../etc/passwd")[0], 404)
         self.assertEqual(self.tab(f"/save?d={key}", {"state": "nope"})[0], 400)
+
+    def test_images_next_to_the_document_are_served(self):
+        shots = self.doc.parent / "shots"
+        shots.mkdir()
+        (shots / "login.png").write_bytes(b"\x89PNG fake")
+        (shots / "notes.txt").write_text("secret")
+        _, key = self.agent()
+        request = urllib.request.Request(f"{ORIGIN}/file?d={key}&p=shots%2Flogin.png")
+        with OPENER.open(request, timeout=10) as response:
+            self.assertEqual(response.read(), b"\x89PNG fake")
+            self.assertEqual(response.headers["Content-Type"], "image/png")
+            self.assertEqual(response.headers["Content-Security-Policy"], "sandbox")
+        absolute = urllib.parse.quote(str(shots / "login.png"), safe="")
+        self.assertEqual(OPENER.open(f"{ORIGIN}/file?d={key}&p={absolute}", timeout=10).status, 200)
+        self.assertEqual(self.tab(f"/file?d={key}&p=shots%2Fnotes.txt")[0], 404, "only images are served")
+        self.assertEqual(self.tab(f"/file?d={key}&p=shots%2Fmissing.png")[0], 404)
 
 
 if __name__ == "__main__":

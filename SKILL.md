@@ -34,6 +34,7 @@ Rename `drafts.body` to `drafts.markdown`.
 - `question <id>`: the prompt, then one line per option. `+ ` marks the recommended option and `- ` the others; lines after the options explain the recommendation. The user picks one option and can discuss it in a thread under the card.
 - `proposal <id>`: a change you want to make. The user approves or rejects it and can discuss it in a thread under the card.
 - Ids are short, unique and stable across rounds: answers and decisions are keyed by them.
+- Images: link files on disk by a path relative to the document or an absolute one, `![Login screen](screenshots/login.png)`, rather than embedding them as data URIs. The user can click an image or a diagram to zoom into it.
 - Front matter `steps: A, B, C` (first lines, between `---`) shows those steps in the header with the first one current, and renames **Finish** to `Start <b>`; **Send** stays the main button.
 
 Save the document where it belongs: the plan or spec file, otherwise a scratch folder the repository ignores (such as `.context/redpen/<slug>.md`), so the review never lands in a commit.

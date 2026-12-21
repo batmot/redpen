@@ -27,6 +27,7 @@ ORIGIN = f"http://127.0.0.1:{PORT}"
 VERSION = hashlib.sha1(Path(__file__).read_bytes()).hexdigest()[:12]
 WAIT = 20  # seconds the server holds an agent's /wait request before the agent asks again
 KEY = re.compile(r"[0-9a-f]{12}")
+IMAGES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".avif": "image/avif", ".svg": "image/svg+xml"}
 EMPTY_STATE = {"threads": [], "answers": {}, "decisions": {}, "round": 0, "status": "open"}
 
 
@@ -125,11 +126,14 @@ def serve() -> None:
         return [review for *_, review in sorted(found, key=lambda f: f[:2])]
 
     class Handler(BaseHTTPRequestHandler):
-        def _reply(self, code: int, body: bytes, kind: str = "application/json") -> None:
+        def _reply(self, code: int, body: bytes, kind: str = "application/json", sandbox: bool = False) -> None:
             self.send_response(code)
             self.send_header("Content-Type", kind)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            if sandbox:  # an image opened on its own, such as an SVG with a script, must not run in redpen's origin
+                self.send_header("Content-Security-Policy", "sandbox")
             self.end_headers()
             self.wfile.write(body)
 
@@ -172,6 +176,13 @@ def serve() -> None:
                 except OSError:
                     return self._json({"error": "the document is gone"}, 404)
                 return self._json({"review": summary(key, state), "markdown": markdown, "state": state})
+            if route == "/file":
+                # an image the document links to, by a path relative to the document or an absolute one
+                wanted = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("p", [""])[0]
+                path = (Path(state["doc"]).parent / Path(wanted).expanduser()).resolve()
+                if path.suffix.lower() not in IMAGES or not path.is_file():
+                    return self._json({"error": "not found"}, 404)
+                return self._reply(200, path.read_bytes(), IMAGES[path.suffix.lower()], sandbox=True)
             if route == "/wait":
                 agents[key] = time.time()
                 deadline = time.time() + WAIT

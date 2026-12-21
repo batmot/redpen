@@ -40,7 +40,7 @@ The command waits until you click **Send** or **Finish**, then prints your revie
 
 The ↔ button in the header (Wide tables) lets tables use the whole window width while the text keeps its reading width. The choice applies to every review.
 
-Click an image or a diagram to open it in a viewer: zoom with the wheel, the buttons or `+` `−` `0`, drag to move around.
+Documents can show images from your disk, by a path relative to the document or an absolute one: `![Login screen](screenshots/login.png)`. Click an image or a diagram to open it in a viewer: zoom with the wheel, the buttons or `+` `−` `0`, drag to move around.
 
 ## How it works
 
@@ -53,6 +53,7 @@ Click an image or a diagram to open it in a viewer: zoom with the wheel, the but
 
 - The server listens on `127.0.0.1` only. It refuses requests whose `Host` is not `127.0.0.1:41000` and writes from any page but its own, so other websites cannot read or answer your reviews.
 - Raw HTML in a document is sanitized before display, so a document quoting untrusted text cannot run code in the page.
+- The server only serves image files (PNG, JPEG, GIF, WebP, AVIF, SVG) that a document links to, sandboxed so an SVG cannot run code in redpen's page.
 - The page loads [marked](https://marked.js.org), [Mermaid](https://mermaid.js.org), [DOMPurify](https://github.com/cure53/DOMPurify) and [Panzoom](https://github.com/timmywil/panzoom) from esm.sh, at pinned versions, so it needs an internet connection.
 
 ## Limits
