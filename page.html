@@ -24,6 +24,9 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent);
 
 .bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 10px 24px; background: var(--bg); border-bottom: 1px solid var(--line); }
 .bar .title { font-weight: 600; }
+#agent { margin-left: 10px; font-size: 13px; font-weight: 400; color: var(--muted); text-decoration: none; padding: 3px 8px; border: 0; border-radius: 6px; background: transparent; cursor: pointer; }
+#agent:hover { color: var(--fg); background: #efeeeb; }
+#agent[hidden] { display: none; }
 #side-toggle { display: flex; align-items: center; gap: 6px; padding: 5px 10px; font-size: 13px; }
 #side-toggle[aria-expanded="true"] { background: #efeeeb; }
 .badge { font-size: 11px; font-weight: 600; color: #fff; background: var(--accent); border-radius: 999px; padding: 0 6px; }
@@ -159,7 +162,7 @@ aside { position: sticky; top: 72px; align-self: start; max-height: calc(100vh -
 <body>
 <header class="bar">
   <button id="side-toggle" type="button" aria-expanded="false" aria-controls="sidebar" title="Every review in progress"><span aria-hidden="true">🖍️</span>Reviews<span class="badge" id="waiting" hidden></span></button>
-  <div class="title"><span id="name">Loading…</span><span class="round" id="round"></span></div>
+  <div class="title"><span id="name">Loading…</span><span class="round" id="round"></span><a id="agent" hidden></a></div>
   <ol class="steps" id="steps" aria-label="Steps" hidden></ol>
   <div class="actions">
     <button id="wide" type="button" aria-pressed="false" aria-label="Wide tables" title="Wide tables: tables use the whole window width, in every review"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M3 12h18"/></svg></button>
@@ -620,6 +623,22 @@ function paintReviews(reviews) {
   $("#waiting").setAttribute("aria-label", `${yours} waiting for you`);
 }
 
+// a link back to the agent's chat: Conductor opens the exact session, Control Room only comes forward
+function showAgent(agent) {
+  const link = $("#agent");
+  link.hidden = !agent;
+  if (!agent) return;
+  link.textContent = `Open in ${agent.app} ↗`;
+  if (agent.url) {
+    link.href = agent.url;
+    link.title = `Open the ${agent.app} chat that started this review`;
+  } else {
+    link.href = "#";
+    link.title = `Bring ${agent.app} forward; the review comes from its workspace ${agent.workspace}`;
+    link.onclick = (e) => { e.preventDefault(); fetch(`/reveal?d=${key}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }); };
+  }
+}
+
 function home(note) {
   key = null;
   document.body.classList.add("home");
@@ -634,6 +653,7 @@ async function load() {
   const data = await res.json();
   state = data.state; round = state.round; autoId = 0; diagrams = [];
   $("#name").textContent = data.review.name; document.title = `🖍️ ${data.review.name}`;
+  showAgent(data.review.agent);
   $("#round").textContent = `round ${round}`;
   const front = data.markdown.match(/^---\n([\s\S]*?)\n---\n/);
   steps = front?.[1].match(/^steps:(.*)$/m)?.[1].split(",").map((s) => s.trim()).filter(Boolean) ?? [];

@@ -24,15 +24,16 @@ class RedpenTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
-        self.env = {**os.environ, "REDPEN_PORT": str(PORT), "REDPEN_HOME": str(Path(self.dir.name) / "home")}
+        clean = {k: v for k, v in os.environ.items() if not k.startswith(("CONDUCTOR_", "CONTROL_ROOM_"))}  # this test may itself run in one
+        self.env = {**clean, "REDPEN_PORT": str(PORT), "REDPEN_HOME": str(Path(self.dir.name) / "home")}
         self.addCleanup(lambda: subprocess.run([sys.executable, "-I", str(REDPEN), "--stop"], env=self.env))
         self.doc = Path(self.dir.name).resolve() / "plan.md"
         self.doc.write_text("# Plan\n\n```question storage\nWhere?\n+ Database\n- Disk\n```\n")
 
-    def agent(self, doc=None):
+    def agent(self, doc=None, env=None):
         """Start the agent's command and return it with the review key from its first line."""
         command = [sys.executable, "-I", str(REDPEN), str(doc or self.doc), "--no-open"]
-        process = subprocess.Popen(command, env=self.env, stdout=subprocess.PIPE, text=True)
+        process = subprocess.Popen(command, env={**self.env, **(env or {})}, stdout=subprocess.PIPE, text=True)
         self.addCleanup(lambda: (process.kill(), process.communicate()))
         serving = process.stdout.readline()
         self.assertTrue(serving.startswith(f"SERVING {ORIGIN}/?d="), serving)
@@ -141,6 +142,20 @@ class RedpenTest(unittest.TestCase):
         self.assertEqual(OPENER.open(f"{ORIGIN}/file?d={key}&p={absolute}", timeout=10).status, 200)
         self.assertEqual(self.tab(f"/file?d={key}&p=shots%2Fnotes.txt")[0], 404, "only images are served")
         self.assertEqual(self.tab(f"/file?d={key}&p=shots%2Fmissing.png")[0], 404)
+
+    def test_the_page_links_back_to_the_agents_app(self):
+        _, key = self.agent()
+        self.assertIsNone(self.tab(f"/api?d={key}")[1]["review"]["agent"], "an agent in a plain terminal gets no link")
+        self.assertEqual(self.tab(f"/reveal?d={key}", {})[0], 400)
+        _, key = self.agent(env={"CONDUCTOR_WORKSPACE_ID": "w-1", "CONDUCTOR_SESSION_ID": "s-2"})
+        review = self.tab(f"/api?d={key}")[1]
+        self.assertEqual(review["review"]["agent"], {"app": "Conductor", "url": "conductor://workspace?id=w-1&session=s-2"})
+        self.assertEqual(self.tab(f"/save?d={key}", {"state": {**review["state"], "agent": None}})[0], 200)
+        self.assertEqual(self.tab(f"/api?d={key}")[1]["review"]["agent"]["app"], "Conductor", "the page cannot erase or change it")
+        other = self.doc.with_name("other.md")
+        other.write_text("# Other\n")
+        _, key = self.agent(other, env={"CONTROL_ROOM_WORKSPACE_NAME": "design-system"})
+        self.assertEqual(self.tab(f"/api?d={key}")[1]["review"]["agent"], {"app": "Control Room", "workspace": "design-system"})
 
 
 if __name__ == "__main__":

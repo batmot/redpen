@@ -38,6 +38,8 @@ The command waits until you click **Send** or **Finish**, then prints your revie
 
 `http://127.0.0.1:41000/` lists every review in progress, across all your agent sessions, and the **Reviews** button opens a sidebar with the same list, to switch between them.
 
+When the agent runs in [Conductor](https://conductor.build), the header links back to its chat: **Open in Conductor** opens that session. In Control Room, the link only brings the app forward, since it cannot open a given thread.
+
 The ↔ button in the header (Wide tables) lets tables use the whole window width while the text keeps its reading width. The choice applies to every review.
 
 Documents can show images from your disk, by a path relative to the document or an absolute one: `![Login screen](screenshots/login.png)`. Click an image or a diagram to open it in a viewer: zoom with the wheel, the buttons or `+` `−` `0`, drag to move around, and press `F` or the corner button for full screen.

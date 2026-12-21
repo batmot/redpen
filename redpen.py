@@ -108,6 +108,7 @@ def serve() -> None:
             "state": str(state_file(key)),
             "round": state["round"],
             "status": state["status"],
+            "agent": state.get("agent"),
             "listening": now - agents.get(key, 0) < WAIT + 5,
             # shortcut: a tab closed in the last 65 s still counts as open (hidden tabs ping once a minute), so no new tab opens; the agent still gives the URL
             "tab": now - tabs.get(key, 0) < 65,
@@ -218,6 +219,12 @@ def serve() -> None:
                     if state["round"] == 0 or (state["status"] != "open" and state.get("delivered", True)):
                         start_round(state)
                     state["doc"] = str(doc)
+                    agent = body.get("agent")
+                    if isinstance(agent, dict) and (
+                        (agent.get("app") == "Conductor" and str(agent.get("url", "")).startswith("conductor://workspace?"))
+                        or (agent.get("app") == "Control Room" and isinstance(agent.get("workspace"), str))
+                    ):
+                        state["agent"] = agent
                     write_state(state_file(key), state)
                 agents[key] = time.time()
                 return self._json(summary(key, state))
@@ -227,12 +234,18 @@ def serve() -> None:
                     return self._json({"error": "not found"}, 404)
                 if route == "/ack":
                     state["delivered"] = True
+                elif route == "/reveal":
+                    # Control Room has no link to a thread: bring the app forward, the page names the workspace
+                    if (state.get("agent") or {}).get("app") != "Control Room":
+                        return self._json({"error": "bad request"}, 400)
+                    subprocess.run(["open", "-b", "com.nightshiftfactory.control-room"], check=False)
+                    return self._json({"ok": True})
                 elif route in ("/save", "/done") and is_valid_state(body.get("state")):
                     incoming = body["state"]
                     # a tab still showing an earlier round must not overwrite what the agent wrote since
                     if state["status"] != "open" or incoming.get("round") != state["round"]:
                         return self._json({"error": "this round is closed"}, 409)
-                    incoming.update(round=state["round"], doc=state["doc"], status="open")
+                    incoming.update(round=state["round"], doc=state["doc"], status="open", agent=state.get("agent"))
                     if route == "/done":
                         incoming.update(status="final" if body.get("final") else "submitted", delivered=False)
                     state = incoming
@@ -288,9 +301,20 @@ def ensure_server(same_version: bool = True) -> None:
     sys.exit(f"redpen: the server did not start on {ORIGIN}; see {HOME / 'server.log'}")
 
 
+def agent_app() -> "dict | None":
+    """The app running this agent, so the page can link back to it: Conductor knows the session, Control Room only the workspace."""
+    env = os.environ
+    if env.get("CONDUCTOR_WORKSPACE_ID") and env.get("CONDUCTOR_SESSION_ID"):
+        query = urllib.parse.urlencode({"id": env["CONDUCTOR_WORKSPACE_ID"], "session": env["CONDUCTOR_SESSION_ID"]})
+        return {"app": "Conductor", "url": f"conductor://workspace?{query}"}
+    if env.get("CONTROL_ROOM_WORKSPACE_NAME"):
+        return {"app": "Control Room", "workspace": env["CONTROL_ROOM_WORKSPACE_NAME"]}
+    return None
+
+
 def review(doc: Path, open_tab: bool) -> None:
     ensure_server()
-    info = call("POST", "/open", {"doc": str(doc)})
+    info = call("POST", "/open", {"doc": str(doc), "agent": agent_app()})
     url = f"{ORIGIN}/?d={info['key']}"
     print(f"SERVING {url}  doc={doc}  state={info['state']}  round={info['round']}", flush=True)
     if open_tab and info["status"] == "open" and not info["tab"]:
