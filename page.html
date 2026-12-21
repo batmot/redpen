@@ -13,6 +13,8 @@
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 * { box-sizing: border-box; }
+/* no rubber-band bounce at the ends of the page or of the scrolling panels (macOS) */
+html, #sidebar, aside { overscroll-behavior: none; }
 body { margin: 0; background: var(--bg); color: var(--fg); }
 button { font: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--paper); color: var(--fg); border-radius: 6px; padding: 6px 12px; }
 button:hover { border-color: #c9c8c4; }
