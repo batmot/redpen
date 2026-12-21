@@ -40,6 +40,8 @@ The command waits until you click **Send** or **Finish**, then prints your revie
 
 The ↔ button in the header (Wide tables) lets tables use the whole window width while the text keeps its reading width. The choice applies to every review.
 
+Click an image or a diagram to open it in a viewer: zoom with the wheel, the buttons or `+` `−` `0`, drag to move around.
+
 ## How it works
 
 - `SKILL.md` tells the agent how to write the page and how to answer your review: the `question`, `proposal` and `mermaid` blocks, and the state file's format.
@@ -51,7 +53,7 @@ The ↔ button in the header (Wide tables) lets tables use the whole window widt
 
 - The server listens on `127.0.0.1` only. It refuses requests whose `Host` is not `127.0.0.1:41000` and writes from any page but its own, so other websites cannot read or answer your reviews.
 - Raw HTML in a document is sanitized before display, so a document quoting untrusted text cannot run code in the page.
-- The page loads [marked](https://marked.js.org), [Mermaid](https://mermaid.js.org) and [DOMPurify](https://github.com/cure53/DOMPurify) from esm.sh, at pinned versions, so it needs an internet connection.
+- The page loads [marked](https://marked.js.org), [Mermaid](https://mermaid.js.org), [DOMPurify](https://github.com/cure53/DOMPurify) and [Panzoom](https://github.com/timmywil/panzoom) from esm.sh, at pinned versions, so it needs an internet connection.
 
 ## Limits
 
