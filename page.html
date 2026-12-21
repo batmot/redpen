@@ -64,7 +64,9 @@ body.wide :is(#doc > :not(table), .composer) { max-width: 720px; margin-inline: 
 .lb-bar { display: flex; align-items: center; gap: 4px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
 .lb-bar button { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 30px; padding: 0 8px; border-color: transparent; background: transparent; font-size: 13px; }
 .lb-bar button:hover { background: #efeeeb; }
-.lb-bar .lb-close { margin-left: auto; }
+.lb-bar .lb-full { margin-left: auto; }
+#lightbox.full { width: 100vw; height: 100vh; max-width: none; max-height: none; border: 0; border-radius: 0; }
+#lightbox.full .lb-full .to-full, #lightbox:not(.full) .lb-full .to-window { display: none; }
 #lbScale { min-width: 46px; text-align: center; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .lb-stage { flex: 1; min-height: 0; padding: 24px; overflow: hidden; background: var(--bg); cursor: grab; }
 .lb-stage:active { cursor: grabbing; }
@@ -186,6 +188,7 @@ aside { position: sticky; top: 72px; align-self: start; max-height: calc(100vh -
     <span id="lbScale" aria-live="polite">100%</span>
     <button type="button" data-zoom="in" aria-label="Zoom in" title="Zoom in (+)"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
     <button type="button" data-zoom="fit" title="Fit to the window (0)">Fit</button>
+    <button type="button" data-zoom="full" class="lb-full" aria-label="Full screen" aria-pressed="false" title="Full screen (F)"><svg class="to-full" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="to-window" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
     <button type="button" data-zoom="close" class="lb-close" aria-label="Close" title="Close (Esc)"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
   <div class="lb-stage"><div class="lb-content"></div></div>
@@ -571,14 +574,23 @@ lightbox.addEventListener("click", (e) => {
   if (action === "in") panzoom.zoomIn();
   else if (action === "out") panzoom.zoomOut();
   else if (action === "fit") panzoom.reset();
+  else if (action === "full") setFull(!lightbox.classList.contains("full"));
   else if (action === "close" || e.target === lightbox) lightbox.close(); // the dialog itself is only hit on its backdrop
 });
 lightbox.addEventListener("keydown", (e) => {
   if (e.key === "+" || e.key === "=") panzoom.zoomIn();
   else if (e.key === "-") panzoom.zoomOut();
   else if (e.key === "0") panzoom.reset();
+  else if (e.key === "f" || e.key === "F") setFull(!lightbox.classList.contains("full"));
 });
-lightbox.addEventListener("close", () => { panzoom.reset({ animate: false }); panzoom.destroy(); lbContent.replaceChildren(); });
+// full screen fills the window; the scale stays relative to the fitted size, so Fit keeps working
+const setFull = (on) => {
+  lightbox.classList.toggle("full", on);
+  $("#lightbox .lb-full").setAttribute("aria-pressed", String(on));
+  $("#lightbox .lb-full").setAttribute("aria-label", on ? "Exit full screen" : "Full screen");
+  panzoom?.reset({ animate: false });
+};
+lightbox.addEventListener("close", () => { setFull(false); panzoom.reset({ animate: false }); panzoom.destroy(); lbContent.replaceChildren(); });
 const setWide = (on) => { document.body.classList.toggle("wide", on); $("#wide").setAttribute("aria-pressed", String(on)); };
 setWide(localStorage.getItem("redpen-wide") === "1");
 $("#wide").addEventListener("click", () => {

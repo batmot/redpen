@@ -40,7 +40,7 @@ The command waits until you click **Send** or **Finish**, then prints your revie
 
 The ↔ button in the header (Wide tables) lets tables use the whole window width while the text keeps its reading width. The choice applies to every review.
 
-Documents can show images from your disk, by a path relative to the document or an absolute one: `![Login screen](screenshots/login.png)`. Click an image or a diagram to open it in a viewer: zoom with the wheel, the buttons or `+` `−` `0`, drag to move around.
+Documents can show images from your disk, by a path relative to the document or an absolute one: `![Login screen](screenshots/login.png)`. Click an image or a diagram to open it in a viewer: zoom with the wheel, the buttons or `+` `−` `0`, drag to move around, and press `F` or the corner button for full screen.
 
 ## How it works
 
