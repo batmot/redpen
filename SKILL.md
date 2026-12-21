@@ -1,6 +1,6 @@
 ---
 name: redpen
-description: Open a Markdown document as an interactive review page in the user's browser, where they answer clickable questions, approve proposals, read diagrams and comment on highlighted passages, then hand it back. Use whenever you wait for the user's opinion on something substantial (a spec or plan recap, a /grilling session, a long explanation, several decisions), or when the user says "redpen".
+description: Open a Markdown document as an interactive review page in the user's browser, where they answer clickable questions, approve proposals, read diagrams and comment on highlighted passages, then hand it back. Use whenever you wait for the user's opinion on something substantial (a spec or plan recap, a grilling session, a long explanation, several decisions), or when the user says "redpen".
 ---
 
 # redpen
@@ -36,15 +36,19 @@ Rename `drafts.body` to `drafts.markdown`.
 - Ids are short, unique and stable across rounds: answers and decisions are keyed by them.
 - Front matter `steps: A, B, C` (first lines, between `---`) shows those steps in the header with the first one current, and renames **Finish** to `Start <b>`; **Send** stays the main button.
 
-Save the document where it belongs (the plan or spec file, otherwise `.context/redpen/<slug>.md` in the current workspace).
+Save the document where it belongs: the plan or spec file, otherwise a scratch folder the repository ignores (such as `.context/redpen/<slug>.md`), so the review never lands in a commit.
 
 ## Open the page
 
-Run with the Bash tool, `run_in_background: true` and `timeout: 7200000`:
+Run `redpen.py` from this skill's directory (the folder holding this file) and wait for it to exit:
 
 ```bash
-python3 -I ~/.claude/skills/redpen/redpen.py /absolute/path/to/doc.md
+python3 -I <skill-dir>/redpen.py /absolute/path/to/doc.md
 ```
+
+- In Claude Code, use the Bash tool with `run_in_background: true` and `timeout: 7200000`.
+- With any other agent, if your tool stops waiting before the command exits, run the same command again: it waits on the same review and never resets it.
+- The command starts a server on `127.0.0.1` and writes under `~/.cache/redpen`. If a sandbox blocks either, ask to run it outside the sandbox.
 
 The first line prints the URL; give it to the user. The command opens a tab and waits; the page saves every click and comment as it happens. The command exits when the user clicks **Send** (prints `REVIEW_SUBMITTED`) or **Finish** (prints `REVIEW_FINAL`), followed by the state file's path and its JSON. Its exit is your signal to resume.
 
@@ -56,7 +60,7 @@ The pages come from one background server, started by the first command. `http:/
 
 The state file holds:
 
-- `threads[]`: `anchor` (`quote`, `prefix`, `suffix`, or `null` for a general comment), `card` (the question or proposal id for a thread under that card), `messages[]` of `{by: "user"|"claude", text}`, `resolved`.
+- `threads[]`: `anchor` (`quote`, `prefix`, `suffix`, or `null` for a general comment), `card` (the question or proposal id for a thread under that card), `messages[]` of `{by: "user"|"agent", text}`, `resolved`.
 - `answers{id}`: `{choice}`; `choice` is the option text without its marker.
 - `decisions{id}`: `"approved"`, `"rejected"` or `null`.
 - `folded{id}`: questions and proposals shown collapsed as resolved.
@@ -65,7 +69,7 @@ The state file holds:
 
 Only edit the state file after the command has exited; while it waits, the page overwrites the file.
 
-1. Reply in every thread whose last message is the user's: append `{"by": "claude", "text": "<markdown>"}`. Reply in the thread, not in chat. To raise a point on a passage yourself, add a thread whose `anchor.quote` is exact text from the rendered page.
+1. Reply in every thread whose last message is the user's: append `{"by": "agent", "text": "<markdown>"}`. Reply in the thread, not in chat. To raise a point on a passage yourself, add a thread whose `anchor.quote` is exact text from the rendered page.
 2. Apply each approved proposal to its real target, and edit the document: settle answered questions, add follow-up questions or proposals, update diagrams.
 3. Set `folded[id] = true` for every question or proposal the answers settled. The user never folds them; you do.
 4. Save the state file and run the same command again. The open tab reloads itself with your replies marked new. Tell the user in one or two lines what you did.

@@ -1,0 +1,70 @@
+# redpen
+
+Review your coding agent's plans in the browser instead of in the chat.
+
+When the agent needs your opinion on something substantial (a plan, a spec, several decisions), it writes a Markdown page and opens it in your browser. You answer clickable questions, approve or reject proposals, read diagrams and comment on any highlighted passage. Click **Send** and the agent reads your review, replies in your threads and updates the page. It works with Claude Code and Codex.
+
+![A redpen review: a diagram, an answered question and a comment thread](docs/screenshot.png)
+
+## Install
+
+You need Python 3.9 or later and a browser. There is nothing else to install: redpen is a skill made of four files.
+
+For Claude Code:
+
+```bash
+git clone https://github.com/batmot/redpen ~/.claude/skills/redpen
+```
+
+For Codex:
+
+```bash
+git clone https://github.com/batmot/redpen ~/.codex/skills/redpen
+```
+
+To use it with both, clone it once and symlink the other folder to it. Update with `git pull` in that folder.
+
+## Use
+
+Ask your agent to "redpen" something ("redpen this plan"). The agent also opens a review by itself when it waits for your opinion on something long.
+
+To see the page without an agent, open the demo:
+
+```bash
+python3 ~/.claude/skills/redpen/redpen.py ~/.claude/skills/redpen/demo.md
+```
+
+The command waits until you click **Send** or **Finish**, then prints your review as JSON: that is what the agent reads.
+
+`http://127.0.0.1:41000/` lists every review in progress, across all your agent sessions, and each page has a **Reviews** menu to switch between them.
+
+## How it works
+
+- `SKILL.md` tells the agent how to write the page and how to answer your review: the `question`, `proposal` and `mermaid` blocks, and the state file's format.
+- `redpen.py` runs a small server on `127.0.0.1:41000`, started by the first review. The agent's command registers the document and waits; it exits when you click **Send**, which hands control back to the agent.
+- `page.html` renders the page. Every click and comment is saved as you go to `~/.cache/redpen/`, so closing the tab or the agent timing out loses nothing.
+- `python3 redpen.py --stop` stops the server. The next review starts it again.
+
+## Security
+
+- The server listens on `127.0.0.1` only. It refuses requests whose `Host` is not `127.0.0.1:41000` and writes from any page but its own, so other websites cannot read or answer your reviews.
+- Raw HTML in a document is sanitized before display, so a document quoting untrusted text cannot run code in the page.
+- The page loads [marked](https://marked.js.org), [Mermaid](https://mermaid.js.org) and [DOMPurify](https://github.com/cure53/DOMPurify) from esm.sh, at pinned versions, so it needs an internet connection.
+
+## Limits
+
+- Tested on macOS with Claude Code, and with Codex running without its sandbox. Linux should work; Windows is untested.
+- The command needs network access to `127.0.0.1` and write access to `~/.cache/redpen`. If your agent's sandbox blocks them, `SKILL.md` tells it to ask you to run the command outside the sandbox.
+- One port for all reviews: set `REDPEN_PORT` and `REDPEN_HOME` to run a separate instance.
+
+## Develop
+
+```bash
+python3 test_redpen.py
+```
+
+The test runs the real server and command end to end, on port 41999.
+
+## License
+
+MIT

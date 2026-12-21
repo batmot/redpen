@@ -1,64 +1,47 @@
-# La page de revue : comment on la branche
+# Try redpen on this page
 
-Cette page est elle-même le prototype. Surligne n'importe quel passage pour le commenter, clique les réponses aux questions, puis **Send**. Claude répondra dans tes fils de commentaires et la page se rechargera toute seule.
+This page is a redpen review. Highlight any passage to comment on it, pick answers in the questions, approve or reject the proposal, then click **Send**. Your agent replies in your threads and the page reloads by itself.
 
-## Comment ça marche
+## How it works
 
 ```mermaid
 flowchart LR
-  A[Claude écrit le Markdown] --> B[Serveur local]
-  B --> C[Cette page]
-  C -->|Send| D[Claude relancé]
-  D -->|répond dans les fils| A
+  A[The agent writes Markdown] --> B[redpen opens this page]
+  B --> C[You answer and comment]
+  C -->|Send| D[The agent reads your review]
+  D -->|replies in your threads| B
 ```
 
-Tes commentaires et réponses sont enregistrés au fur et à mesure dans un fichier à part, jamais dans le texte. Fermer l'onglet ne perd rien.
+Every click and comment is saved as you go, in a separate file, never in the document. Closing the tab loses nothing.
 
-| Ce que tu fais | Ce que Claude reçoit |
+| What you do | What the agent gets |
 | --- | --- |
-| Surligner + commenter | Le passage exact et ton commentaire |
-| Cliquer une réponse | L'option choisie et ta précision |
-| Approuver une proposition | Ta décision, qu'il applique au document |
+| Highlight and comment | The exact passage and your comment |
+| Pick an answer | The option you chose |
+| Approve a proposal | Your decision, which it applies |
 
-## Quatre questions pour la suite
+## Two questions
 
-```question where
-Où doit vivre l'outil ?
-+ Dans ta config Claude Code (`~/.claude`) : marche dans tous tes projets
-- Dans le dépôt du projet : partagé avec l'équipe
+```question cache
+How long should search results stay cached?
++ Five minutes
+- One hour
+- No cache
 
-C'est un outil à toi, utile dans tous tes projets.
+Five minutes absorbs repeated searches without showing stale results for long.
 ```
 
-```question name
-Comment veux-tu l'appeler quand tu le demandes ?
-- `/page`
-- `/show`
-+ `/review-page`
-- `/dog`
+```question errors
+Where should failed imports be reported?
+- In the import screen only
++ In the import screen and by email
+- By email only
 
-Le nom dit ce que ça fait, et ne se confond avec aucune skill existante.
+Imports often run while nobody watches the screen.
 ```
 
-```question when
-Quand Claude doit-il ouvrir une page sans que tu le demandes ?
-+ Bilan de spec, `/grilling` et explications longues
-- Dès qu'il attend un avis de ta part
-- Jamais : seulement quand je le demande
+## A proposal
 
-Une page pour une question rapide coûte plus qu'elle n'apporte ; elle vaut le coup quand il y a beaucoup à lire ou à décider.
-```
-
-```question roughdraft
-Et Roughdraft ?
-+ Le remplacer partout
-- Garder les deux pendant un temps
-
-Deux outils de revue, c'est deux façons de faire que Claude doit choisir à chaque fois.
-```
-
-## Une proposition
-
-```proposal instructions
-Remplacer la section **Roughdraft** de tes instructions globales (`~/.claude/CLAUDE.md`) par une section courte qui dit à Claude quand ouvrir la page de revue, comment écrire les questions, graphes et propositions, et comment répondre dans tes fils.
+```proposal rename
+Rename the `items` table to `products`, since every item is a product.
 ```

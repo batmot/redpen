@@ -71,13 +71,13 @@ class RedpenTest(unittest.TestCase):
 
         # the agent replies in the state file, then runs the same command again
         state_path = Path(out.split("state=")[1].split("\n")[0])
-        review["threads"][0]["messages"].append({"by": "claude", "text": "Parce que."})
+        review["threads"][0]["messages"].append({"by": "agent", "text": "Parce que."})
         state_path.write_text(json.dumps(review, ensure_ascii=False))
         agent, same_key = self.agent()
         self.assertEqual(same_key, key)
         page = self.tab(f"/api?d={key}")[1]
         self.assertEqual(page["review"]["round"], 2)
-        self.assertEqual(page["state"]["threads"][0]["messages"][-1], {"by": "claude", "text": "Parce que.", "round": 2})
+        self.assertEqual(page["state"]["threads"][0]["messages"][-1], {"by": "agent", "text": "Parce que.", "round": 2})
         self.assertEqual(self.tab(f"/save?d={key}", {"state": state})[0], 409, "a tab still on round 1 cannot overwrite round 2")
 
         self.assertEqual(self.tab(f"/done?d={key}", {"state": page["state"], "final": True})[0], 200)
@@ -87,6 +87,11 @@ class RedpenTest(unittest.TestCase):
         agent, key = self.agent()
         state = self.tab(f"/api?d={key}")[1]["state"]
         agent.kill()  # the agent's command timed out
+        agent.wait()
+        agent, _ = self.agent()  # running it again before the user sends just waits on
+        self.assertEqual(self.tab(f"/api?d={key}")[1]["review"]["round"], 1, "no new round, so the open tab does not reload")
+        self.assertIsNone(agent.poll())
+        agent.kill()
         agent.wait()
         state["answers"]["storage"] = {"choice": "Disk"}
         self.assertEqual(self.tab(f"/done?d={key}", {"state": state})[0], 200)

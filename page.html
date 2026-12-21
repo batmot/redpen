@@ -140,8 +140,8 @@ aside { position: sticky; top: 72px; align-self: start; max-height: calc(100vh -
   <div class="actions">
     <span class="progress" id="progress"></span>
     <span id="saved" aria-live="polite"></span>
-    <button data-finish type="button" title="Close the review: Claude applies your answers without replying"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>Finish</button>
-    <button data-send type="button" class="primary" title="Claude replies in your threads and this page reloads"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>Send</button>
+    <button data-finish type="button" title="Close the review: the agent applies your answers without replying"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>Finish</button>
+    <button data-send type="button" class="primary" title="The agent replies in your threads and this page reloads"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>Send</button>
   </div>
 </header>
 <div id="banner" role="status" hidden></div>
@@ -153,7 +153,7 @@ aside { position: sticky; top: 72px; align-self: start; max-height: calc(100vh -
       <label for="generalText">General comment</label>
       <textarea id="generalText" rows="3" placeholder="Feedback on the whole thing, a question… (⌘↵ to send)"></textarea>
       <div class="composer-row">
-        <button data-send type="button" class="primary" title="Claude replies in your threads and this page reloads"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>Send</button>
+        <button data-send type="button" class="primary" title="The agent replies in your threads and this page reloads"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>Send</button>
       </div>
     </section>
   </div>
@@ -161,23 +161,26 @@ aside { position: sticky; top: 72px; align-self: start; max-height: calc(100vh -
 </main>
 
 <script type="module">
-import { marked } from "https://esm.sh/marked@15";
-import mermaid from "https://esm.sh/mermaid@11";
+import { marked } from "https://esm.sh/marked@15.0.12";
+import mermaid from "https://esm.sh/mermaid@11.17.2";
+import DOMPurify from "https://esm.sh/dompurify@3.5.2";
 
 const $ = (s) => document.querySelector(s);
 const docEl = $("#doc"), threadsEl = $("#threads"), banner = $("#banner");
 const rangeOf = new Map(), posOf = new Map();
 let key = new URLSearchParams(location.search).get("d");
-let steps = [], state, round, index = [], flat = "", activeId = null, locked = false, autoId = 0, saveTimer, down = false, listed;
+let diagrams = [], steps = [], state, round, index = [], flat = "", activeId = null, locked = false, autoId = 0, saveTimer, down = false, listed;
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const uid = () => crypto.randomUUID().replaceAll("-", "");
 const cardThread = (id) => state.threads.find((t) => t.card === id);
 const message = (text) => ({ by: "user", text: text.trim(), round, at: new Date().toISOString() });
 
+// the document may quote untrusted text: raw HTML in it must not run, or it could answer the review in the user's place
+marked.use({ hooks: { postprocess: (html) => DOMPurify.sanitize(html) } });
 marked.use({ renderer: { code({ text, lang }) {
   const [kind, id] = (lang || "").trim().split(/\s+/);
-  if (kind === "mermaid") return `<div class="diagram no-anchor" data-src="${esc(text)}"></div>`;
+  if (kind === "mermaid") return `<div class="diagram no-anchor" data-n="${diagrams.push(text) - 1}"></div>`;
   if (kind === "question") return questionHtml(id || `q${++autoId}`, text);
   if (kind === "proposal") return proposalHtml(id || `p${++autoId}`, text);
   return false;
@@ -215,8 +218,9 @@ async function drawDiagrams() {
   mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "neutral", fontFamily: "ui-sans-serif, system-ui, sans-serif" });
   let n = 0;
   for (const el of docEl.querySelectorAll(".diagram")) {
-    try { el.innerHTML = (await mermaid.render(`m${round}x${n++}`, el.dataset.src)).svg; }
-    catch (err) { el.innerHTML = `<pre>Diagram failed to render: ${esc(err?.message ?? err)}\n\n${esc(el.dataset.src)}</pre>`; }
+    const src = diagrams[el.dataset.n];
+    try { el.innerHTML = (await mermaid.render(`m${round}x${n++}`, src)).svg; }
+    catch (err) { el.innerHTML = `<pre>Diagram failed to render: ${esc(err?.message ?? err)}\n\n${esc(src)}</pre>`; }
   }
 }
 
@@ -265,7 +269,7 @@ function wireFolds() {
   for (const card of docEl.querySelectorAll(".question, .proposal")) {
     const id = card.dataset.qid ?? card.dataset.pid;
     card.classList.toggle("folded", Boolean(state.folded[id]));
-    card.title = state.folded[id] ? "Resolved by Claude. Click to reopen." : "";
+    card.title = state.folded[id] ? "Resolved by the agent. Click to reopen." : "";
     card.addEventListener("click", () => {
       if (!card.classList.contains("folded")) return;
       state.folded[id] = false;
@@ -345,9 +349,9 @@ function paintHighlights() {
   CSS.highlights.set("comment-active", new Highlight(...active));
 }
 
-const msgsHtml = (t) => t.messages.map((m) => `<div class="msg ${m.by === "claude" ? "claude" : "user"}">
-    <div class="who">${m.by === "claude" ? "Claude" : "You"}${m.by === "claude" && m.round === round ? '<span class="new">new</span>' : ""}</div>
-    <div class="text">${m.by === "claude" ? marked.parse(m.text) : `<p>${esc(m.text).replaceAll("\n", "<br>")}</p>`}</div>
+const msgsHtml = (t) => t.messages.map((m) => `<div class="msg ${m.by === "user" ? "user" : "claude"}">
+    <div class="who">${m.by === "user" ? "You" : "Agent"}${m.by !== "user" && m.round === round ? '<span class="new">new</span>' : ""}</div>
+    <div class="text">${m.by !== "user" ? marked.parse(m.text) : `<p>${esc(m.text).replaceAll("\n", "<br>")}</p>`}</div>
   </div>`).join("");
 
 function renderCardThread(box) {
@@ -426,7 +430,7 @@ async function finish(final) {
     const res = await fetch(`/done?d=${key}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state, final }) });
     if (!res.ok) throw new Error(res.status);
     if (final && steps[1]) paintSteps(1);
-    lock(final ? (steps[1] ? `Review closed. Claude is starting the ${steps[1].toLowerCase()}; follow it in the chat.` : "Review closed. You can close this tab.") : "Sent. Claude is replying; this page will reload by itself.");
+    lock(final ? (steps[1] ? `Review closed. The agent is starting the ${steps[1].toLowerCase()}; follow it in the chat.` : "Review closed. You can close this tab.") : "Sent. The agent is replying; this page will reload by itself.");
   } catch { $("#saved").textContent = "Could not send: redpen is not running"; }
 }
 
@@ -516,7 +520,7 @@ function paintReviews(reviews) {
   listed = now;
   const html = reviews.map((r) => `<a class="review${r.key === key ? " current" : ""}" href="/?d=${r.key}">
       <span class="review-name">${esc(r.name)}</span>
-      <span class="pill${r.status === "open" ? " yours" : ""}">${r.status === "open" ? "Your turn" : "Claude is replying"}</span>
+      <span class="pill${r.status === "open" ? " yours" : ""}">${r.status === "open" ? "Your turn" : "Agent is replying"}</span>
       <span class="review-where">${esc(r.doc.split("/").slice(-4, -1).join("/"))}</span>
     </a>`).join("") || '<p class="empty">No review in progress. One appears here when an agent opens it.</p>';
   $("#reviews").innerHTML = html; $("#homeList").innerHTML = html;
@@ -537,7 +541,7 @@ async function load() {
   const res = await fetch(`/api?d=${key}`);
   if (res.status === 404) return home("That review is gone: its document was moved or deleted.");
   const data = await res.json();
-  state = data.state; round = state.round; autoId = 0;
+  state = data.state; round = state.round; autoId = 0; diagrams = [];
   $("#name").textContent = data.review.name; document.title = `🖍️ ${data.review.name}`;
   $("#round").textContent = `round ${round}`;
   const front = data.markdown.match(/^---\n([\s\S]*?)\n---\n/);
@@ -546,7 +550,7 @@ async function load() {
   if (steps[1]) {
     const next = steps[1].toLowerCase(), btn = $("[data-finish]");
     btn.lastChild.textContent = `Start ${next}`;
-    btn.title = `Close the review: Claude starts the ${next}`;
+    btn.title = `Close the review: the agent starts the ${next}`;
   }
   docEl.innerHTML = marked.parse(front ? data.markdown.slice(front[0].length) : data.markdown);
   $("#generalText").value = state.general ?? "";
@@ -554,7 +558,7 @@ async function load() {
   docEl.querySelectorAll(".card-thread").forEach(renderCardThread);
   wireQuestions(); wireProposals(); wireFolds();
   buildIndex(); anchorAll(); paintHighlights(); renderThreads();
-  if (state.status !== "open") lock(state.status === "final" ? "Review closed." : "Sent. Claude is replying; this page will reload by itself.");
+  if (state.status !== "open") lock(state.status === "final" ? "Review closed." : "Sent. The agent is replying; this page will reload by itself.");
 }
 
 async function poll() {

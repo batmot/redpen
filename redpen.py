@@ -203,8 +203,8 @@ def serve() -> None:
                 key = hashlib.sha1(str(doc).encode()).hexdigest()[:12]
                 with changed:
                     state = load_state(state_file(key))
-                    # a review sent while no agent was waiting goes to this agent as it is, instead of starting a new round over it
-                    if state["status"] == "open" or state.get("delivered", True):
+                    # a new round starts only on a review the agent has read; otherwise the command waits on, or prints, the current one
+                    if state["round"] == 0 or (state["status"] != "open" and state.get("delivered", True)):
                         start_round(state)
                     state["doc"] = str(doc)
                     write_state(state_file(key), state)
