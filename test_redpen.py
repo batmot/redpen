@@ -118,6 +118,18 @@ class RedpenTest(unittest.TestCase):
         other.unlink()
         self.assertEqual(self.tab("/ping")[1]["reviews"], [], "closed reviews and deleted documents leave the list")
 
+    def test_archiving_hides_the_review_and_stops_its_agent(self):
+        agent, key = self.agent()
+        self.assertEqual(self.tab(f"/archive?d={key}", {})[0], 200)
+        out = agent.communicate(timeout=10)[0]
+        self.assertTrue(out.startswith("REVIEW_ARCHIVED"), out)
+        self.assertEqual(self.tab("/ping")[1]["reviews"], [])
+        self.assertEqual(self.tab(f"/save?d={key}", {"state": self.tab(f"/api?d={key}")[1]["state"]})[0], 409)
+
+        _, same = self.agent()
+        review = self.tab(f"/api?d={key}")[1]["review"]
+        self.assertEqual((same, review["status"], review["round"]), (key, "open", 2), "reopening the doc brings it back")
+
     def test_other_sites_and_bad_keys_are_refused(self):
         _, key = self.agent()
         state = self.tab(f"/api?d={key}")[1]["state"]

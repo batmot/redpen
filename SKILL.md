@@ -51,7 +51,7 @@ python3 -I <skill-dir>/redpen.py /absolute/path/to/doc.md
 - With any other agent, if your tool stops waiting before the command exits, run the same command again: it waits on the same review and never resets it.
 - The command starts a server on `127.0.0.1` and writes under `~/.cache/redpen`. If a sandbox blocks either, ask to run it outside the sandbox.
 
-The first line prints the URL; give it to the user. The command opens a tab and waits; the page saves every click and comment as it happens. The command exits when the user clicks **Send** (prints `REVIEW_SUBMITTED`) or **Finish** (prints `REVIEW_FINAL`), followed by the state file's path and its JSON. Its exit is your signal to resume.
+The first line prints the URL; give it to the user. The command opens a tab and waits; the page saves every click and comment as it happens. The command exits when the user clicks **Send** (prints `REVIEW_SUBMITTED`) or **Finish** (prints `REVIEW_FINAL`), followed by the state file's path and its JSON. Its exit is your signal to resume. If the user archives the review instead, it prints `REVIEW_ARCHIVED`: drop the review and don't reopen it unless asked.
 
 After two hours without a click the command is killed. The page stays up and keeps the user's answers, so say so and run the same command again when the user asks: if they clicked Send in the meantime, it prints their review at once.
 

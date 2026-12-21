@@ -43,6 +43,11 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent);
 .review { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 8px 10px; border-radius: 6px; color: inherit; text-decoration: none; }
 .review:hover, .review.current { background: #f3f2ef; }
 .review-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.review-row { position: relative; }
+.review-row .review { padding-right: 38px; }
+.review-row .archive { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: grid; place-items: center; padding: 3px; color: var(--muted); background: none; border: 0; border-radius: 4px; cursor: pointer; opacity: 0; }
+.review-row:hover .archive, .review-row:has(.current) .archive, .archive:focus-visible { opacity: 1; }
+.review-row .archive:hover { color: var(--fg); background: #0000000f; box-shadow: none; }
 .review-where { grid-column: 1 / -1; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pill { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .pill.yours { color: var(--accent); font-weight: 600; }
@@ -666,11 +671,11 @@ function paintReviews(reviews) {
   const now = JSON.stringify(reviews.map((r) => [r.key, r.status]));
   if (now === listed) return;
   listed = now;
-  const html = reviews.map((r) => `<a class="review${r.key === key ? " current" : ""}" href="/?d=${r.key}">
+  const html = reviews.map((r) => `<div class="review-row"><a class="review${r.key === key ? " current" : ""}" href="/?d=${r.key}">
       <span class="review-name">${esc(r.name)}</span>
       <span class="pill${r.status === "open" ? " yours" : ""}">${r.status === "open" ? "Your turn" : "Agent is replying"}</span>
       <span class="review-where">${esc(r.doc.split("/").slice(-4, -1).join("/"))}</span>
-    </a>`).join("") || '<p class="empty">No review in progress. One appears here when an agent opens it.</p>';
+    </a><button type="button" class="archive" data-archive="${r.key}" aria-label="Archive ${esc(r.name)}" title="Archive: hide this review; an agent still waiting on it stops"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg></button></div>`).join("") || '<p class="empty">No review in progress. One appears here when an agent opens it.</p>';
   $("#reviews").innerHTML = html; $("#homeList").innerHTML = html;
   const yours = reviews.filter((r) => r.status === "open").length;
   $("#waiting").textContent = yours; $("#waiting").hidden = !yours;
@@ -728,7 +733,7 @@ async function load() {
   docEl.querySelectorAll(".card-thread").forEach(renderCardThread);
   wireQuestions(); wireProposals(); wireFolds();
   buildIndex(); anchorAll(); paintHighlights(); renderThreads();
-  if (state.status !== "open") lock(state.status === "final" ? "Review closed." : "Sent. The agent is replying; this page updates by itself.");
+  if (state.status !== "open") lock(state.status === "final" ? "Review closed." : state.status === "archived" ? "Review archived." : "Sent. The agent is replying; this page updates by itself.");
 }
 
 async function poll() {
@@ -775,7 +780,14 @@ async function show(next, addToHistory) {
   if (other) scrollTo(0, 0); // a new round of the same review keeps its place
   poll();
 }
-document.addEventListener("click", (e) => {
+document.addEventListener("click", async (e) => {
+  const trash = e.target.closest("[data-archive]");
+  if (trash) {
+    const archived = trash.dataset.archive;
+    trash.closest(".review-row").remove();
+    await fetch(`/archive?d=${archived}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    return archived === key ? show(null, true) : poll();
+  }
   const link = e.target.closest("a.review");
   if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; // a new tab still opens as usual
   e.preventDefault();

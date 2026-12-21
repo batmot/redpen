@@ -234,6 +234,9 @@ def serve() -> None:
                     return self._json({"error": "not found"}, 404)
                 if route == "/ack":
                     state["delivered"] = True
+                elif route == "/archive":
+                    # off the list; an agent still waiting stops, and one that reopens the doc starts a new round
+                    state.update(status="archived", delivered=True)
                 elif route == "/reveal":
                     # Control Room has no link to a thread: bring the app forward, the page names the workspace
                     if (state.get("agent") or {}).get("app") != "Control Room":
@@ -329,6 +332,8 @@ def review(doc: Path, open_tab: bool) -> None:
             ensure_server(same_version=False)
     # acknowledged before it is printed, so the state the agent reads, and may write back whole, says it was delivered
     call("POST", f"/ack?d={info['key']}")
+    if info["status"] == "archived":
+        return print("REVIEW_ARCHIVED: the user archived this review without answering it; stop working on it", flush=True)
     print(f"REVIEW_{'FINAL' if info['status'] == 'final' else 'SUBMITTED'} state={info['state']}")
     print(Path(info["state"]).read_text(encoding="utf-8"), flush=True)
 
