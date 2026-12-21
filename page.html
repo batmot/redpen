@@ -783,10 +783,12 @@ async function show(next, addToHistory) {
 document.addEventListener("click", async (e) => {
   const trash = e.target.closest("[data-archive]");
   if (trash) {
-    const archived = trash.dataset.archive;
-    trash.closest(".review-row").remove();
+    const archived = trash.dataset.archive, row = trash.closest(".review-row");
+    // archiving the open review moves to the one above it, else the one below; home only when none is left
+    const next = (row.previousElementSibling || row.nextElementSibling)?.querySelector("[data-archive]")?.dataset.archive ?? null;
+    row.remove();
     await fetch(`/archive?d=${archived}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
-    return archived === key ? show(null, true) : poll();
+    return archived === key ? show(next, true) : poll();
   }
   const link = e.target.closest("a.review");
   if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; // a new tab still opens as usual
