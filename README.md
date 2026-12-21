@@ -38,6 +38,8 @@ The command waits until you click **Send** or **Finish**, then prints your revie
 
 `http://127.0.0.1:41000/` lists every review in progress, across all your agent sessions, and each page has a **Reviews** menu to switch between them.
 
+**Wide tables** in the header lets tables use the whole window width while the text keeps its reading width. The choice applies to every review.
+
 ## How it works
 
 - `SKILL.md` tells the agent how to write the page and how to answer your review: the `question`, `proposal` and `mermaid` blocks, and the state file's format.

@@ -50,9 +50,13 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent);
 #saved { color: var(--muted); font-size: 12px; min-width: 90px; text-align: right; }
 #banner { position: sticky; top: 53px; z-index: 4; padding: 10px 24px; background: var(--accent-soft); color: #174ea6; font-weight: 500; }
 #banner[hidden] { display: none; }
-body.locked main, body.locked .actions button { pointer-events: none; opacity: .6; }
+body.locked main, body.locked .actions button:not(#wide) { pointer-events: none; opacity: .6; }
 
 main { display: grid; grid-template-columns: minmax(0, 832px) 360px; gap: 48px; justify-content: center; padding: 32px 24px 120px; }
+/* Wide tables: the sheet takes the whole width left by the comments; text keeps its reading width and tables span the sheet. */
+@media (min-width: 1301px) { body.wide main { grid-template-columns: minmax(0, 1fr) 360px; } }
+body.wide :is(#doc > :not(table), .composer) { max-width: 720px; margin-inline: auto; }
+#wide[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .sheet { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 40px 56px; }
 #doc { font-size: 16px; line-height: 1.65; }
 #doc h1 { font-size: 28px; line-height: 1.25; margin: 0 0 16px; }
@@ -138,6 +142,7 @@ aside { position: sticky; top: 72px; align-self: start; max-height: calc(100vh -
   <div class="title"><span id="name">Loading…</span><span class="round" id="round"></span></div>
   <ol class="steps" id="steps" aria-label="Steps" hidden></ol>
   <div class="actions">
+    <button id="wide" type="button" aria-pressed="false" title="Tables take the full width of the window, for every review"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M3 12h18"/></svg>Wide tables</button>
     <span class="progress" id="progress"></span>
     <span id="saved" aria-live="polite"></span>
     <button data-finish type="button" title="Close the review: the agent applies your answers without replying"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>Finish</button>
@@ -510,6 +515,13 @@ docEl.addEventListener("keydown", (e) => {
 });
 
 $("#generalText").addEventListener("input", (e) => { state.general = e.target.value; save(); });
+const setWide = (on) => { document.body.classList.toggle("wide", on); $("#wide").setAttribute("aria-pressed", String(on)); };
+setWide(localStorage.getItem("redpen-wide") === "1");
+$("#wide").addEventListener("click", () => {
+  const on = !document.body.classList.contains("wide");
+  localStorage.setItem("redpen-wide", on ? "1" : "0");
+  setWide(on);
+});
 $("#generalText").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) finish(false); });
 document.querySelectorAll("[data-send]").forEach((b) => b.addEventListener("click", () => finish(false)));
 document.querySelectorAll("[data-finish]").forEach((b) => b.addEventListener("click", () => finish(true)));
