@@ -29,20 +29,17 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent);
 #agent { margin-left: 10px; font-size: 13px; font-weight: 400; color: var(--muted); text-decoration: none; padding: 3px 8px; border: 0; border-radius: 6px; background: transparent; cursor: pointer; }
 #agent:hover { color: var(--fg); background: #efeeeb; }
 #agent[hidden] { display: none; }
-#side-toggle { position: relative; display: grid; place-items: center; padding: 6px; color: var(--muted); background: transparent; border-color: transparent; }
+#side-toggle { position: fixed; z-index: 7; top: 10px; left: 14px; display: grid; place-items: center; padding: 6px; color: var(--muted); background: transparent; border-color: transparent; }
 #side-toggle:hover { color: var(--fg); background: #efeeeb; box-shadow: none; }
-#side-toggle[aria-expanded="true"] .to-open, #side-toggle[aria-expanded="false"] .to-close { display: none; }
-#side-toggle .badge { position: absolute; top: -3px; right: -5px; }
-.badge { font-size: 11px; font-weight: 600; color: #fff; background: var(--accent); border-radius: 999px; padding: 0 6px; }
-.badge[hidden] { display: none; }
+body:not(.home) .bar { padding-left: 64px; }
 /* the list of reviews, docked left under the header; it pushes the page on wide screens and covers it on narrow ones */
-#sidebar { position: fixed; z-index: 4; top: 53px; bottom: 0; left: 0; width: 280px; display: flex; flex-direction: column; background: var(--bg); border-right: 1px solid var(--line); }
+#sidebar { position: fixed; z-index: 6; top: 0; bottom: 0; left: 0; width: 280px; display: flex; flex-direction: column; background: var(--bg); border-right: 1px solid var(--line); }
 #sidebar[hidden], body.home #sidebar, body.home #side-toggle { display: none; }
-#sidebar .aside-title { padding: 16px 20px 8px; }
+#sidebar .aside-title { padding: 64px 20px 8px; }
 #reviews { flex: 1; overflow: auto; padding: 0 10px 16px; }
 .side-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--line); }
 #sidebar .empty { margin: 4px 10px; }
-@media (min-width: 1000px) { body.side-open:not(.home) :is(main, #banner) { margin-left: 280px; } }
+@media (min-width: 1000px) { body.side-open:not(.home) :is(main, #banner, .bar) { margin-left: 280px; } body.side-open:not(.home) .bar { padding-left: 24px; } }
 @media (max-width: 999px) { #sidebar { box-shadow: 8px 0 24px #0000001f; } }
 .review { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 8px 10px; border-radius: 6px; color: inherit; text-decoration: none; }
 .review:hover, .review.current { background: #f3f2ef; }
@@ -202,7 +199,7 @@ aside { position: sticky; top: 72px; align-self: start; max-height: calc(100vh -
 [data-theme="highlighter"] button:hover { box-shadow: 2px 2px 0 var(--ink); }
 [data-theme="highlighter"] button.primary { background: var(--pop); color: var(--pop-fg); border-color: var(--ink); box-shadow: 3px 3px 0 var(--ink); font-weight: 700; }
 [data-theme="highlighter"] :is(.reply, .composer textarea) { background: var(--paper); color: var(--fg); border: 2px solid var(--ink); }
-[data-theme="highlighter"] :is(.badge, .new) { background: var(--pop); color: var(--pop-fg); }
+[data-theme="highlighter"] .new { background: var(--pop); color: var(--pop-fg); }
 [data-theme="highlighter"] .msg.claude .who { color: var(--no); }
 [data-theme="highlighter"] .diagram { background: var(--paper); border: 2px solid var(--ink); }
 [data-theme="highlighter"] #doc table { border: 2px solid var(--ink); }
@@ -223,8 +220,8 @@ aside { position: sticky; top: 72px; align-self: start; max-height: calc(100vh -
 </style>
 </head>
 <body>
+<button id="side-toggle" type="button" aria-expanded="false" aria-controls="sidebar" aria-label="Reviews in progress" title="Reviews in progress"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg></button>
 <header class="bar">
-  <button id="side-toggle" type="button" aria-expanded="false" aria-controls="sidebar" aria-label="Reviews in progress" title="Reviews in progress"><svg class="to-close" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M16 15l-3-3 3-3"/></svg><svg class="to-open" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M14 9l3 3-3 3"/></svg><span class="badge" id="waiting" hidden></span></button>
   <div class="title"><span id="name">Loading…</span><span class="round" id="round"></span><a id="agent" hidden></a></div>
   <ol class="steps" id="steps" aria-label="Steps" hidden></ol>
   <div class="actions">
@@ -685,9 +682,6 @@ function paintReviews(reviews) {
       <span class="review-where">${esc(r.doc.split("/").slice(-4, -1).join("/"))}</span>
     </a><button type="button" class="archive" data-archive="${r.key}" aria-label="Archive ${esc(r.name)}" title="Archive: hide this review; an agent still waiting on it stops"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></svg></button></div>`).join("") || '<p class="empty">No review in progress. One appears here when an agent opens it.</p>';
   $("#reviews").innerHTML = html; $("#homeList").innerHTML = html;
-  const yours = reviews.filter((r) => r.status === "open").length;
-  $("#waiting").textContent = yours; $("#waiting").hidden = !yours;
-  $("#waiting").setAttribute("aria-label", `${yours} waiting for you`);
 }
 
 // a link back to the agent's chat: Conductor opens the exact session, Control Room only comes forward
