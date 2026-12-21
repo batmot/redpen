@@ -169,7 +169,7 @@ aside { position: sticky; top: 72px; align-self: start; max-height: calc(100vh -
     <span class="progress" id="progress"></span>
     <span id="saved" aria-live="polite"></span>
     <button data-finish type="button" title="Close the review: the agent applies your answers without replying"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>Finish</button>
-    <button data-send type="button" class="primary" title="The agent replies in your threads and this page reloads"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>Send</button>
+    <button data-send type="button" class="primary" title="The agent replies in your threads and this page updates"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>Send</button>
   </div>
 </header>
 <div id="banner" role="status" hidden></div>
@@ -182,7 +182,7 @@ aside { position: sticky; top: 72px; align-self: start; max-height: calc(100vh -
       <label for="generalText">General comment</label>
       <textarea id="generalText" rows="3" placeholder="Feedback on the whole thing, a question… (⌘↵ to send)"></textarea>
       <div class="composer-row">
-        <button data-send type="button" class="primary" title="The agent replies in your threads and this page reloads"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>Send</button>
+        <button data-send type="button" class="primary" title="The agent replies in your threads and this page updates"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/></svg>Send</button>
       </div>
     </section>
   </div>
@@ -478,7 +478,7 @@ async function finish(final) {
     const res = await fetch(`/done?d=${key}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state, final }) });
     if (!res.ok) throw new Error(res.status);
     if (final && steps[1]) paintSteps(1);
-    lock(final ? (steps[1] ? `Review closed. The agent is starting the ${steps[1].toLowerCase()}; follow it in the chat.` : "Review closed. You can close this tab.") : "Sent. The agent is replying; this page will reload by itself.");
+    lock(final ? (steps[1] ? `Review closed. The agent is starting the ${steps[1].toLowerCase()}; follow it in the chat.` : "Review closed. You can close this tab.") : "Sent. The agent is replying; this page updates by itself.");
   } catch { $("#saved").textContent = "Could not send: redpen is not running"; }
 }
 
@@ -627,6 +627,7 @@ function paintReviews(reviews) {
 function showAgent(agent) {
   const link = $("#agent");
   link.hidden = !agent;
+  link.onclick = null;
   if (!agent) return;
   link.textContent = `Open in ${agent.app} ↗`;
   if (agent.url) {
@@ -648,9 +649,12 @@ function home(note) {
 
 async function load() {
   if (!key) return home();
+  const mine = key; // a quicker switch to another review wins over this one
   const res = await fetch(`/api?d=${key}`);
+  if (key !== mine) return;
   if (res.status === 404) return home("That review is gone: its document was moved or deleted.");
   const data = await res.json();
+  if (key !== mine) return;
   state = data.state; round = state.round; autoId = 0; diagrams = [];
   $("#name").textContent = data.review.name; document.title = `🖍️ ${data.review.name}`;
   showAgent(data.review.agent);
@@ -666,10 +670,11 @@ async function load() {
   docEl.innerHTML = marked.parse(front ? data.markdown.slice(front[0].length) : data.markdown);
   $("#generalText").value = state.general ?? "";
   await drawDiagrams();
+  if (key !== mine) return;
   docEl.querySelectorAll(".card-thread").forEach(renderCardThread);
   wireQuestions(); wireProposals(); wireFolds();
   buildIndex(); anchorAll(); paintHighlights(); renderThreads();
-  if (state.status !== "open") lock(state.status === "final" ? "Review closed." : "Sent. The agent is replying; this page will reload by itself.");
+  if (state.status !== "open") lock(state.status === "final" ? "Review closed." : "Sent. The agent is replying; this page updates by itself.");
 }
 
 async function poll() {
@@ -678,7 +683,7 @@ async function poll() {
     if (down) return location.reload();
     paintReviews(reviews);
     if (!key || !state) return;
-    if (!review || review.round !== round || (review.status !== "open" && !locked)) return location.reload();
+    if (!review || review.round !== round || (review.status !== "open" && !locked)) return show(key, false); // the agent replied
     if (locked) return;
     banner.textContent = review.listening ? "" : "No agent is waiting on this review. Keep going: your answers are saved, and an agent gets them when it reopens the review.";
     banner.hidden = review.listening;
@@ -700,6 +705,29 @@ $("#side-toggle").addEventListener("click", () => {
   localStorage.setItem("redpen-sidebar", open ? "1" : "0");
   setSide(open);
 });
+// switching review redraws the page in place instead of reloading it
+const finishBtn = $("[data-finish]"), finishLabel = finishBtn.lastChild.textContent, finishTitle = finishBtn.title;
+async function show(next, addToHistory) {
+  if (saveTimer && !locked) { clearTimeout(saveTimer); await push(); } // the last change belongs to the review being left
+  const other = next !== key;
+  key = next;
+  if (addToHistory) history.pushState(null, "", next ? `/?d=${next}` : "/");
+  state = null; locked = false; activeId = null; listed = null;
+  document.body.classList.remove("locked", "home");
+  $("#home").hidden = true; banner.hidden = true; banner.textContent = "";
+  $("#progress").textContent = ""; $("#saved").textContent = "";
+  finishBtn.lastChild.textContent = finishLabel; finishBtn.title = finishTitle;
+  await load();
+  if (other) scrollTo(0, 0); // a new round of the same review keeps its place
+  poll();
+}
+document.addEventListener("click", (e) => {
+  const link = e.target.closest("a.review");
+  if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; // a new tab still opens as usual
+  e.preventDefault();
+  show(new URL(link.href).searchParams.get("d"), true);
+});
+addEventListener("popstate", () => show(new URLSearchParams(location.search).get("d"), false));
 // switching review or closing the tab within the save delay must not drop the last change
 addEventListener("pagehide", () => { if (saveTimer && !locked) push(true); });
 
