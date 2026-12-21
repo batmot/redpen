@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>redpen</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🖍️</text></svg>">
+<script>document.documentElement.dataset.theme = localStorage.getItem("redpen-theme") || "highlighter";</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap">
 <style>
 :root {
   --bg: #fbfbfa; --paper: #fff; --fg: #1f1f1d; --muted: #6b6b66; --line: #e7e6e3;
@@ -157,11 +159,63 @@ aside { position: sticky; top: 72px; align-self: start; max-height: calc(100vh -
 .composer-row button, .actions button { display: inline-flex; align-items: center; gap: 6px; }
 
 @media (max-width: 1300px) { main { grid-template-columns: minmax(0, 1fr); } aside { position: static; max-height: none; } .sheet { padding: 28px; } }
+
+#theme { font: inherit; font-size: 13px; padding: 5px 8px; color: var(--fg); background: var(--paper); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+
+/* Highlighter: thick borders, offset shadows, fluo. --ink is the border and shadow colour, --pop the main button. */
+[data-theme="highlighter"] {
+  --bg: #f6f3ea; --paper: #fff; --fg: #111; --muted: #555; --line: #111; --ink: #111; --pop: #ff4d2e; --pop-fg: #fff;
+  --accent: #111; --accent-soft: #fff36b; --fluo: #fff04d; --ok: #0a7a3d; --ok-soft: #c9f7d6; --no: #e0321b; --no-soft: #ffd9d2;
+  --mark: #ff9ad5; --mark-active: #ff5fbf; --code: #f3f2ef; --soft: #fffbd6; --radius: 10px;
+}
+[data-theme="highlighter"] #doc { font-size: 16.5px; }
+[data-theme="highlighter"] :is(#doc h1, #doc h2, #doc h3, #home h1, .bar .title, .composer label, button, .card-label) { font-family: "Space Grotesk", ui-sans-serif, system-ui, sans-serif; }
+[data-theme="highlighter"] #doc h1 { font-size: 36px; font-weight: 700; letter-spacing: -.025em; line-height: 1.1; }
+[data-theme="highlighter"] #doc h2 { font-size: 22px; font-weight: 700; display: inline-block; background: linear-gradient(transparent 55%, var(--fluo) 55%); }
+[data-theme="highlighter"] #doc code, [data-theme="highlighter"] #doc pre { background: var(--code); }
+[data-theme="highlighter"] .sheet { border: 2px solid var(--ink); box-shadow: 6px 6px 0 var(--ink); }
+[data-theme="highlighter"] .bar { background: var(--bg); border-bottom: 2px solid var(--ink); }
+[data-theme="highlighter"] .bar .title { font-weight: 700; }
+[data-theme="highlighter"] :is(.card, .thread) { background: var(--paper); border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); }
+[data-theme="highlighter"] .card-label { width: fit-content; padding: 2px 8px; border-radius: 4px; background: var(--ink); color: var(--paper); font-weight: 700; }
+[data-theme="highlighter"] :is(.question.answered, .proposal.approved, .card.folded) .card-label::after { color: #7dffa8; }
+[data-theme="highlighter"] .proposal.rejected .card-label::after { color: #ff9b8a; }
+[data-theme="highlighter"] .option { border: 2px solid var(--ink); border-radius: 8px; }
+[data-theme="highlighter"] .option:hover, [data-theme="highlighter"] :is(.review:hover, .review.current) { background: var(--soft); }
+[data-theme="highlighter"] .option.selected { background: var(--fluo); color: #111; border-color: var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+[data-theme="highlighter"] .option.selected .dot { border: 5px solid #111; }
+[data-theme="highlighter"] #doc .option.selected code { background: #0000001a; color: #111; }
+[data-theme="highlighter"] .option .dot { border: 2px solid var(--ink); background: transparent; }
+[data-theme="highlighter"] .rec { padding: 0 6px; border-radius: 4px; background: var(--mark); color: #111; font-weight: 700; }
+[data-theme="highlighter"] .why { background: var(--bg); border: 2px dashed var(--ink); }
+[data-theme="highlighter"] :is(button, select) { border: 2px solid var(--ink); border-radius: 8px; font-weight: 600; }
+[data-theme="highlighter"] button:hover { box-shadow: 2px 2px 0 var(--ink); }
+[data-theme="highlighter"] button.primary { background: var(--pop); color: var(--pop-fg); border-color: var(--ink); box-shadow: 3px 3px 0 var(--ink); font-weight: 700; }
+[data-theme="highlighter"] :is(.reply, .composer textarea) { background: var(--paper); color: var(--fg); border: 2px solid var(--ink); }
+[data-theme="highlighter"] :is(.badge, .new) { background: var(--pop); color: var(--pop-fg); }
+[data-theme="highlighter"] .msg.claude .who { color: var(--no); }
+[data-theme="highlighter"] .diagram { background: var(--paper); border: 2px solid var(--ink); }
+[data-theme="highlighter"] #doc table { border: 2px solid var(--ink); }
+[data-theme="highlighter"] #doc th { background: var(--ink); color: var(--paper); }
+[data-theme="highlighter"] :is(#doc th, #doc td) { border-color: var(--ink); }
+[data-theme="highlighter"] #banner { background: var(--fluo); color: #111; border-bottom: 2px solid var(--ink); }
+[data-theme="highlighter"] ::highlight(comment), [data-theme="highlighter"] ::highlight(comment-active) { color: #111; }
+@media (prefers-color-scheme: dark) {
+  [data-theme="highlighter"] {
+    color-scheme: dark; --bg: #151515; --paper: #1f1f1f; --fg: #f4f1e8; --muted: #a8a49a; --line: #f4f1e8; --ink: #f4f1e8; --pop: #f4f1e8; --pop-fg: #111;
+    --ok: #5fe39a; --ok-soft: #163a25; --no: #ff6b52; --no-soft: #3d1d17; --code: #2c2c2c; --soft: #2a2812;
+  }
+  [data-theme="highlighter"] #doc h2 { background: linear-gradient(transparent 55%, #6b5f00 55%); }
+  [data-theme="highlighter"] :is(.question.answered, .proposal.approved, .card.folded) .card-label::after { color: #0a7a3d; }
+  [data-theme="highlighter"] .proposal.rejected .card-label::after { color: #b42318; }
+  [data-theme="highlighter"] .diagram svg { filter: invert(.9) hue-rotate(180deg); }
+}
 </style>
 </head>
 <body>
 <header class="bar">
   <button id="side-toggle" type="button" aria-expanded="false" aria-controls="sidebar" title="Every review in progress"><span aria-hidden="true">🖍️</span>Reviews<span class="badge" id="waiting" hidden></span></button>
+  <select id="theme" aria-label="Theme" title="Theme, for every review"><option value="highlighter">Highlighter</option><option value="classic">Classic</option></select>
   <div class="title"><span id="name">Loading…</span><span class="round" id="round"></span><a id="agent" hidden></a></div>
   <ol class="steps" id="steps" aria-label="Steps" hidden></ol>
   <div class="actions">
@@ -728,6 +782,8 @@ document.addEventListener("click", (e) => {
   show(new URL(link.href).searchParams.get("d"), true);
 });
 addEventListener("popstate", () => show(new URLSearchParams(location.search).get("d"), false));
+$("#theme").value = document.documentElement.dataset.theme;
+$("#theme").onchange = (e) => { localStorage.setItem("redpen-theme", e.target.value); document.documentElement.dataset.theme = e.target.value; };
 // switching review or closing the tab within the save delay must not drop the last change
 addEventListener("pagehide", () => { if (saveTimer && !locked) push(true); });
 
