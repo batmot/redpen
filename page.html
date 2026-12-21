@@ -56,6 +56,10 @@ main { display: grid; grid-template-columns: minmax(0, 832px) 360px; gap: 48px; 
 /* Wide tables: the sheet takes the whole width left by the comments; text keeps its reading width and tables span the sheet. */
 @media (min-width: 1301px) { body.wide main { grid-template-columns: minmax(0, 1fr) 360px; } }
 body.wide :is(#doc > :not(table), .composer) { max-width: 720px; margin-inline: auto; }
+#doc img, #threads img { max-width: 100%; cursor: zoom-in; }
+#lightbox { padding: 0; border: 0; outline: none; background: transparent; max-width: 96vw; max-height: 96vh; cursor: zoom-out; }
+#lightbox::backdrop { background: #000000c0; }
+#lightbox img { display: block; max-width: 96vw; max-height: 96vh; object-fit: contain; border-radius: 6px; }
 #wide { padding: 6px; border-color: transparent; background: transparent; color: var(--muted); }
 #wide:hover { color: var(--fg); background: #efeeeb; }
 #wide[aria-pressed="true"] { color: var(--fg); background: #e7e6e2; }
@@ -166,6 +170,7 @@ aside { position: sticky; top: 72px; align-self: start; max-height: calc(100vh -
   </div>
   <aside id="threads" aria-label="Comments"></aside>
 </main>
+<dialog id="lightbox" aria-label="Image, click or press Escape to close"><img alt=""></dialog>
 
 <script type="module">
 import { marked } from "https://esm.sh/marked@15.0.12";
@@ -517,6 +522,14 @@ docEl.addEventListener("keydown", (e) => {
 });
 
 $("#generalText").addEventListener("input", (e) => { state.general = e.target.value; save(); });
+// a click on an image shows it full size; a click anywhere or Escape closes it
+document.addEventListener("click", (e) => {
+  const img = e.target.closest("#doc img, #threads img");
+  if (!img || !getSelection().isCollapsed) return;
+  Object.assign($("#lightbox img"), { src: img.currentSrc || img.src, alt: img.alt });
+  $("#lightbox").showModal();
+});
+$("#lightbox").addEventListener("click", () => $("#lightbox").close());
 const setWide = (on) => { document.body.classList.toggle("wide", on); $("#wide").setAttribute("aria-pressed", String(on)); };
 setWide(localStorage.getItem("redpen-wide") === "1");
 $("#wide").addEventListener("click", () => {
