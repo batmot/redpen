@@ -145,13 +145,15 @@ def serve() -> None:
             url = urllib.parse.urlsplit(self.path)
             return url.path, urllib.parse.parse_qs(url.query).get("d", [""])[0]
 
-        def _trusted(self, from_command: bool = False) -> bool:
+        def _trusted(self, from_command: "bool | None" = False) -> bool:
             # blocks DNS rebinding (Host) and other sites posting to localhost (Origin)
             if self.headers.get("Host") != f"127.0.0.1:{PORT}":
                 return False
             if self.command == "GET":
                 return True
             # browsers always send Origin on a POST, so a POST without one comes from the command, not from a page
+            if from_command is None:  # either the page or the command
+                return self.headers.get("Origin") in (None, ORIGIN)
             return self.headers.get("Origin") == (None if from_command else ORIGIN)
 
         def do_GET(self) -> None:
@@ -197,7 +199,7 @@ def serve() -> None:
 
         def do_POST(self) -> None:
             route, key = self._route()
-            if not self._trusted(from_command=route in ("/open", "/ack", "/quit")):
+            if not self._trusted(from_command=None if route == "/archive" else route in ("/open", "/ack", "/quit")):
                 return self._json({"error": "forbidden"}, 403)
             try:
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
@@ -338,6 +340,18 @@ def review(doc: Path, open_tab: bool) -> None:
     print(Path(info["state"]).read_text(encoding="utf-8"), flush=True)
 
 
+def archive(doc: Path) -> None:
+    """The agent closes a review it has nothing more to ask in: it leaves the list, and the open tab says so."""
+    key = hashlib.sha1(str(doc).encode()).hexdigest()[:12]
+    try:
+        call("POST", f"/archive?d={key}")
+    except urllib.error.HTTPError:
+        sys.exit(f"redpen: no review of {doc}")
+    except OSError:
+        sys.exit("redpen: the server is not running, so there is nothing to archive")
+    print(f"REVIEW_ARCHIVED doc={doc}")
+
+
 def main() -> None:
     if sys.argv[1:] == ["--serve"]:
         return serve()
@@ -349,8 +363,10 @@ def main() -> None:
         return
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if len(args) != 1:
-        sys.exit("usage: redpen.py <doc.md> [--no-open] | --stop")
+        sys.exit("usage: redpen.py <doc.md> [--no-open] | --archive <doc.md> | --stop")
     doc = Path(args[0]).resolve()
+    if "--archive" in sys.argv:
+        return archive(doc)
     if not doc.is_file():
         sys.exit(f"no such file: {doc}")
     review(doc, "--no-open" not in sys.argv)

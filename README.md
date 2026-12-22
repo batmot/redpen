@@ -36,6 +36,8 @@ python3 ~/.claude/skills/redpen/redpen.py ~/.claude/skills/redpen/demo.md
 
 The command waits until you click **Send** or **Finish**, then prints your review as JSON: that is what the agent reads.
 
+When a review is done, the agent archives it (`redpen.py --archive <doc.md>`), so it leaves your list even if you only ever clicked **Send**. You can also archive one yourself from the sidebar.
+
 `http://127.0.0.1:41000/` lists every review in progress, across all your agent sessions, and the **Reviews** button opens a sidebar with the same list, to switch between them.
 
 When the agent runs in [Conductor](https://conductor.build), the header links back to its chat: **Open in Conductor** opens that session. In Control Room, the link only brings the app forward, since it cannot open a given thread.

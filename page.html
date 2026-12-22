@@ -696,7 +696,8 @@ async function poll() {
     if (down) return location.reload();
     paintReviews(reviews);
     if (!key || !state) return;
-    if (!review || review.round !== round || (review.status !== "open" && !locked)) return show(key, false); // the agent replied
+    // the agent replied, or archived the review: also while the page waits locked after Send
+    if (!review || review.round !== round || (review.status !== "open" && !locked) || (review.status === "archived" && state.status !== "archived")) return show(key, false);
     if (locked) return;
     banner.textContent = review.listening ? "" : "No agent is waiting on this review. Keep going: your answers are saved, and an agent gets them when it reopens the review.";
     banner.hidden = review.listening;

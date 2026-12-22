@@ -75,6 +75,18 @@ Only edit the state file after the command has exited; while it waits, the page 
 3. Set `folded[id] = true` for every question or proposal the answers settled. The user never folds them; you do.
 4. Save the state file and run the same command again. The open tab reloads itself with your replies marked new. Tell the user in one or two lines what you did.
 
+Users often click Send when they mean Finish. If the round leaves nothing open (every question answered, every proposal decided, no thread asks you something, and you have no follow-up to add), treat it as `REVIEW_FINAL` instead of relaunching.
+
 ## Close (`REVIEW_FINAL`)
 
 Apply the answers and approved proposals without replying in the threads or relaunching, then summarize the outcome in chat.
+
+## Archive a finished review
+
+When a review has nothing left for the user, take it off their list yourself:
+
+```bash
+python3 -I <skill-dir>/redpen.py --archive /absolute/path/to/doc.md
+```
+
+Archive after closing a review, and before moving on to a next step that uses another document (from a grilling to its spec, for example). Never archive while the user still has something to do on the page. Say it in one line, for example: "Done, I archived the review; on to the spec."

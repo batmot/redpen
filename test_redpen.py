@@ -126,6 +126,18 @@ class RedpenTest(unittest.TestCase):
         self.assertEqual(self.tab("/ping")[1]["reviews"], [])
         self.assertEqual(self.tab(f"/save?d={key}", {"state": self.tab(f"/api?d={key}")[1]["state"]})[0], 409)
 
+    def test_the_agent_archives_a_finished_review(self):
+        agent, key = self.agent()
+        self.tab(f"/done?d={key}", {"state": self.tab(f"/api?d={key}")[1]["state"]})
+        agent.communicate(timeout=10)
+        command = [sys.executable, "-I", str(REDPEN), "--archive", str(self.doc)]
+        out = subprocess.run(command, env=self.env, capture_output=True, text=True, timeout=10)
+        self.assertTrue(out.stdout.startswith("REVIEW_ARCHIVED"), out.stdout + out.stderr)
+        self.assertEqual(self.tab(f"/api?d={key}")[1]["state"]["status"], "archived")
+        other = subprocess.run([*command[:-1], str(self.doc.with_name("nope.md"))], env=self.env, capture_output=True, text=True, timeout=10)
+        self.assertNotEqual(other.returncode, 0, "an unknown document is not archived")
+        self.assertEqual(self.tab(f"/archive?d={key}", {}, origin="http://evil.example")[0], 403)
+
         _, same = self.agent()
         review = self.tab(f"/api?d={key}")[1]["review"]
         self.assertEqual((same, review["status"], review["round"]), (key, "open", 2), "reopening the doc brings it back")
