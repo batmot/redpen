@@ -34,7 +34,13 @@ button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent);
 body:not(.home) .bar { padding-left: 64px; }
 /* the list of reviews, docked left under the header; it pushes the page on wide screens and covers it on narrow ones */
 #sidebar { position: fixed; z-index: 6; top: 0; bottom: 0; left: 0; width: 280px; display: flex; flex-direction: column; background: var(--bg); border-right: 1px solid var(--line); }
-#sidebar[hidden], body.home #sidebar, body.home #side-toggle { display: none; }
+body.home #sidebar, body.home #side-toggle { display: none; }
+/* open and close slide the sidebar and the page together; visibility waits for the slide out, so a closed sidebar takes no focus */
+body:not(.side-open) #sidebar { transform: translateX(-100%); visibility: hidden; box-shadow: none; }
+body.anim #sidebar { transition: transform .22s cubic-bezier(.2, 0, 0, 1), box-shadow .22s, visibility 0s; }
+body.anim:not(.side-open) #sidebar { transition: transform .22s cubic-bezier(.2, 0, 0, 1), box-shadow .22s, visibility 0s .22s; }
+body.anim :is(main, #banner, .bar) { transition: margin-left .22s cubic-bezier(.2, 0, 0, 1), padding-left .22s cubic-bezier(.2, 0, 0, 1); }
+@media (prefers-reduced-motion: reduce) { body.anim :is(#sidebar, main, #banner, .bar) { transition: none; } }
 #sidebar .aside-title { padding: 64px 20px 8px; }
 #reviews { flex: 1; overflow: auto; padding: 0 10px 16px; }
 .side-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--line); }
@@ -232,7 +238,7 @@ aside { position: sticky; top: 72px; align-self: start; max-height: calc(100vh -
   </div>
 </header>
 <div id="banner" role="status" hidden></div>
-<nav id="sidebar" aria-label="Reviews in progress" hidden><div class="aside-title">Reviews in progress</div><div id="reviews"></div>
+<nav id="sidebar" aria-label="Reviews in progress"><div class="aside-title">Reviews in progress</div><div id="reviews"></div>
   <div class="side-foot">
     <button id="wide" type="button" aria-pressed="false" aria-label="Wide tables" title="Wide tables: tables use the whole window width, in every review"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M3 12h18"/></svg></button>
     <select id="theme" aria-label="Theme" title="Theme, for every review"><option value="highlighter">Highlighter</option><option value="classic">Classic</option></select>
@@ -756,13 +762,13 @@ async function poll() {
 
 // the sidebar stays open or closed across reviews; until the user chooses, it opens on wide screens
 const setSide = (open) => {
-  $("#sidebar").hidden = !open;
   document.body.classList.toggle("side-open", open);
   $("#side-toggle").setAttribute("aria-expanded", String(open));
 };
 setSide(localStorage.getItem("redpen-sidebar") ? localStorage.getItem("redpen-sidebar") === "1" : innerWidth >= 1500);
+requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add("anim"))); // no slide on page load
 $("#side-toggle").addEventListener("click", () => {
-  const open = $("#sidebar").hidden;
+  const open = !document.body.classList.contains("side-open");
   localStorage.setItem("redpen-sidebar", open ? "1" : "0");
   setSide(open);
 });

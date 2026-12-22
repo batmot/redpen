@@ -1,6 +1,6 @@
 # Try redpen on this page
 
-This page is a redpen review. Highlight any passage to comment on it, pick answers in the questions, approve or reject the proposal, then click **Send**. Your agent replies in your threads and the page reloads by itself.
+This page is a redpen review. Highlight any passage to comment on it, pick answers in the questions, approve or reject the proposal, then click **Send**. Your agent replies in your threads and the page updates by itself.
 
 ## How it works
 
