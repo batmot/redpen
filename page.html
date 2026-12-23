@@ -139,7 +139,7 @@ body.wide :is(#doc > :not(table), .composer) { max-width: 720px; margin-inline: 
 .proposal.rejected .card-label::after { content: "Rejected"; color: var(--no); }
 .card.folded .card-label::after { content: "Resolved"; color: var(--ok); }
 
-aside { position: sticky; top: 85px; align-self: start; max-height: calc(100vh - 105px); /* 85 = the bar (53) + main's top padding (32): the column never moves */ overflow: auto; display: flex; flex-direction: column; gap: 10px; padding-bottom: 24px; }
+aside { position: sticky; top: calc(85px + var(--banner, 0px)); align-self: start; max-height: calc(100vh - 105px - var(--banner, 0px)); /* 85 = the bar (53) + main's top padding (32), plus the banner when shown: the column never moves */ overflow: auto; display: flex; flex-direction: column; gap: 10px; padding-bottom: 24px; }
 .aside-title { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .empty { color: var(--muted); font-size: 14px; line-height: 1.5; }
 .thread { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; font-size: 14px; line-height: 1.5; cursor: pointer; }
@@ -224,6 +224,8 @@ import Panzoom from "https://esm.sh/@panzoom/panzoom@4.6.2";
 
 const $ = (s) => document.querySelector(s);
 const docEl = $("#doc"), threadsEl = $("#threads"), banner = $("#banner");
+// the comments column sticks below the banner, whatever its height (hidden, one line or two)
+new ResizeObserver(() => document.body.style.setProperty("--banner", `${banner.offsetHeight}px`)).observe(banner);
 const rangeOf = new Map(), posOf = new Map();
 let key = new URLSearchParams(location.search).get("d");
 let diagrams = [], steps = [], state, round, index = [], flat = "", activeId = null, locked = false, autoId = 0, saveTimer, down = false, listed;

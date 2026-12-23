@@ -24,6 +24,26 @@ git clone https://github.com/batmot/redpen ~/.codex/skills/redpen
 
 To use it with both, clone it once and symlink the other folder to it. Update with `git pull` in that folder.
 
+## Set it up in your flow
+
+Installed as is, the agent opens redpen when you say "redpen", and sometimes by itself. To make it the default way your agent asks for your opinion, add this rule to your global instructions: `~/.claude/CLAUDE.md` for Claude Code, `~/.codex/AGENTS.md` for Codex.
+
+```markdown
+## Reviews: redpen
+
+When you want my opinion on a document (a plan, a spec, a recap, a long explanation, several decisions), use the redpen skill instead of a long chat message. When I ask for a plan, write it as a Markdown file on disk, then review it with redpen.
+```
+
+Or let your agent do the setup. Paste this prompt in a new session:
+
+```text
+Set up the redpen skill in my workflow:
+
+1. Add a "Reviews: redpen" rule to my global instructions (~/.claude/CLAUDE.md for Claude Code, ~/.codex/AGENTS.md for Codex), unless an equivalent rule is already there: when you want my opinion on a document (a plan, a spec, a recap, a long explanation, several decisions), use the redpen skill instead of a long chat message; when I ask for a plan, write it as a Markdown file on disk, then review it with redpen.
+2. Read my other skills and list those that ask for my opinion: they grill me, present a plan or a spec, ask me to pick between options, or wait for my approval. For each one, propose the edit that makes it open its document with redpen: questions as `question` blocks, yes/no decisions as `proposal` blocks, and archiving the review once it is done. Show me each edit and apply only those I approve.
+3. Open redpen's demo.md with redpen so I can check that the page opens.
+```
+
 ## Use
 
 Ask your agent to "redpen" something ("redpen this plan"). The agent also opens a review by itself when it waits for your opinion on something long.
@@ -38,11 +58,11 @@ The command waits until you click **Send** or **Finish**, then prints your revie
 
 When a review is done, the agent archives it (`redpen.py --archive <doc.md>`), so it leaves your list even if you only ever clicked **Send**. You can also archive one yourself from the sidebar.
 
-`http://127.0.0.1:41000/` lists every review in progress, across all your agent sessions, and the **Reviews** button opens a sidebar with the same list, to switch between them.
+`http://127.0.0.1:41000/` lists every review in progress, across all your agent sessions. On a review, the icon at the top left opens a sidebar with the same list, to switch between them.
 
 When the agent runs in [Conductor](https://conductor.build), the header links back to its chat: **Open in Conductor** opens that session. In Control Room, the link only brings the app forward, since it cannot open a given thread.
 
-The ↔ button in the header (Wide tables) lets tables use the whole window width while the text keeps its reading width. The choice applies to every review.
+The ↔ button at the bottom of the sidebar (Wide tables) lets tables use the whole window width while the text keeps its reading width. The choice applies to every review.
 
 Documents can show images from your disk, by a path relative to the document or an absolute one: `![Login screen](screenshots/login.png)`. Click an image or a diagram to open it in a viewer: zoom with the wheel, the buttons or `+` `−` `0`, drag to move around, and press `F` or the corner button for full screen.
 
@@ -76,4 +96,4 @@ The test runs the real server and command end to end, on port 41999.
 
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE).
