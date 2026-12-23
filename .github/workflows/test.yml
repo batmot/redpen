@@ -7,8 +7,9 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # shortcut: the last Ubuntu with a Python 3.9 build; move on when 3.9 support is dropped
     strategy:
+      fail-fast: false
       matrix:
         python: ["3.9", "3.x"]
     steps:
