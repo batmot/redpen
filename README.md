@@ -82,7 +82,7 @@ Documents can show images from your disk, by a path relative to the document or 
 
 ## Limits
 
-- Tested on macOS with Claude Code, and with Codex running without its sandbox. Linux should work; Windows is untested.
+- Used on macOS with Claude Code, and with Codex running without its sandbox. The tests also pass on Linux; Windows is untested.
 - The command needs network access to `127.0.0.1` and write access to `~/.cache/redpen`. If your agent's sandbox blocks them, `SKILL.md` tells it to ask you to run the command outside the sandbox.
 - One port for all reviews: set `REDPEN_PORT` and `REDPEN_HOME` to run a separate instance.
 
@@ -92,7 +92,7 @@ Documents can show images from your disk, by a path relative to the document or 
 python3 test_redpen.py
 ```
 
-The test runs the real server and command end to end, on port 41999.
+The test runs the real server and command end to end, on port 41999. GitHub Actions runs it on every push and pull request, on Python 3.9 and the latest.
 
 ## License
 
