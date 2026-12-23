@@ -1,4 +1,4 @@
-# 🖍️ redpen
+# ![redpen](docs/banner.webp)
 
 Review your coding agent's plans in the browser instead of in the chat.
 
