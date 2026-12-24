@@ -62,7 +62,7 @@ When a review is done, the agent archives it (`redpen.py --archive <doc.md>`), s
 
 When the agent runs in [Conductor](https://conductor.build), the header links back to its chat: **Open in Conductor** opens that session. In Control Room, the link only brings the app forward, since it cannot open a given thread.
 
-The ↔ button at the bottom of the sidebar (Wide tables) lets tables use the whole window width while the text keeps its reading width. The choice applies to every review.
+When a table lacks room, hover it: the ‹ › button on its top right corner (Wide tables) lets tables grow to the width they need while the text keeps its reading width. The choice applies to every review; one where no table lacks room keeps the normal layout.
 
 Documents can show images from your disk, by a path relative to the document or an absolute one: `![Login screen](screenshots/login.png)`. Click an image or a diagram to open it in a viewer: zoom with the wheel, the buttons or `+` `−` `0`, drag to move around, and press `F` or the corner button for full screen.
 
